@@ -1,0 +1,16 @@
+services:
+  - type: web
+    name: paper-trader-dashboard
+    runtime: python
+    plan: free
+    buildCommand: pip install -r requirements.txt
+    startCommand: uvicorn app.main:app --host 0.0.0.0 --port $PORT
+    envVars:
+      - key: POLL_INTERVAL_SECONDS
+        value: "60"
+      - key: INITIAL_CAPITAL_INR
+        value: "10000"
+      - key: CRYPTO_FUTURES_LEVERAGE
+        value: "3.0"
+      - key: INDIA_BROKER
+        value: "none"
