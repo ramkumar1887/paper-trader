@@ -126,7 +126,7 @@
   <script>
     const fmtInr = (n) => "₹" + Number(n || 0).toLocaleString("en-IN", { minimumFractionDigits: 2, maximumFractionDigits: 2 });
     const clsPnl = (n) => Number(n) >= 0 ? "pos" : "neg";
-    const fmtTime = (iso) => iso ? new Date(iso).toLocaleString("en-IN", { dateStyle: "short", timeStyle: "short" }) : "-";
+    const fmtTime = (iso) => iso ? new Date(iso).toLocaleString("en-IN", { dateStyle: "short", timeStyle: "short", hour12: false }) : "-";
     const fmtAsset = (id, val) => (id && id.startsWith("india_") ? "₹" : "$") + Number(val || 0).toFixed(2);
     const isStaticHost = location.hostname.endsWith("github.io") || location.protocol === "file:";
 
