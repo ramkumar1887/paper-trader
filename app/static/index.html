@@ -55,7 +55,7 @@
     .LIVE_PAPER { background: rgba(34,197,94,0.15); color: var(--green); }
     .WAITING_FOR_BROKER_CREDS { background: rgba(245,158,11,0.15); color: var(--amber); }
     .FEED_ERROR { background: rgba(239,68,68,0.15); color: var(--red); }
-    .READY, .WARMING_UP { background: rgba(59,130,246,0.15); color: var(--blue); }
+    .READY, .WARMING_UP, .MARKET_CLOSED { background: rgba(59,130,246,0.15); color: var(--blue); }
     .pos { color: var(--green); }
     .neg { color: var(--red); }
     table {
@@ -151,7 +151,7 @@
             <div>Capital: <strong>${fmtInr(s.capital_inr)}</strong></div>
             <div>Realized: <strong class="${clsPnl(s.realized_pnl_inr)}">${fmtInr(s.realized_pnl_inr)}</strong></div>
             <div>Signal: <code>${s.last_signal || "-"}</code></div>
-            <div>Price: <strong>${s.last_price ? "$" + Number(s.last_price).toLocaleString() : "-"}</strong></div>
+            <div>Price: <strong>${s.last_price ? ((s.strategy_id.startsWith("india_") ? "₹" : "$") + Number(s.last_price).toLocaleString()) : "-"}</strong></div>
           </div>
           <div class="sub" style="margin-top:10px;font-size:0.78rem;">${s.note || ""}</div>
         </div>

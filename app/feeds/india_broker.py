@@ -1,10 +1,21 @@
-from typing import Any, Dict, Optional
+import gzip
+import json
+from datetime import datetime, timezone
+from typing import Any, Dict, List, Optional
+from urllib.parse import quote
 import httpx
 
 from app.config import settings
 
+UPSTOX_BASE = "https://api.upstox.com/v2"
+MCX_INSTRUMENTS_URL = "https://assets.upstox.com/market-quote/instruments/exchange/MCX.json.gz"
+
+_mcx_cache: Dict[str, Any] = {"loaded_date": None, "instruments": []}
+
 
 def is_india_broker_configured() -> bool:
+    if settings.upstox_access_token and settings.india_broker in ("upstox", "none", ""):
+        return True
     if settings.india_broker == "dhan":
         return bool(settings.dhan_client_id and settings.dhan_access_token)
     if settings.india_broker == "shoonya":
@@ -14,25 +25,117 @@ def is_india_broker_configured() -> bool:
     return False
 
 
-async def fetch_dhan_option_chain(
-    underlying_scrip: int,
-    underlying_seg: str,
-    expiry: str,
-) -> Optional[Dict[str, Any]]:
-    """Fetch live NSE/MCX option chain from DhanHQ v2 API (free with Dhan account)."""
-    if not (settings.dhan_client_id and settings.dhan_access_token):
-        return None
-    headers = {
-        "access-token": settings.dhan_access_token,
-        "client-id": settings.dhan_client_id,
-        "Content-Type": "application/json",
+def _upstox_headers() -> Dict[str, str]:
+    return {
+        "Accept": "application/json",
+        "Authorization": f"Bearer {settings.upstox_access_token}",
     }
-    payload = {
-        "UnderlyingScrip": underlying_scrip,
-        "UnderlyingSeg": underlying_seg,
-        "Expiry": expiry,
-    }
+
+
+async def upstox_intraday_candles(instrument_key: str, interval: str = "15minute") -> List[Dict[str, float]]:
+    encoded = quote(instrument_key, safe="")
+    url = f"{UPSTOX_BASE}/historical-candle/intraday/{encoded}/{interval}"
     async with httpx.AsyncClient(timeout=15.0) as client:
-        resp = await client.post("https://api.dhan.co/v2/optionchain", json=payload, headers=headers)
+        resp = await client.get(url, headers=_upstox_headers())
         resp.raise_for_status()
-        return resp.json()
+        raw = resp.json().get("data", {}).get("candles", [])
+    candles = [
+        {
+            "ts": c[0],
+            "open": float(c[1]),
+            "high": float(c[2]),
+            "low": float(c[3]),
+            "close": float(c[4]),
+            "volume": float(c[5]),
+        }
+        for c in raw
+    ]
+    candles.sort(key=lambda x: x["ts"])
+    return candles
+
+
+async def upstox_ltp(instrument_key: str) -> Optional[float]:
+    url = f"{UPSTOX_BASE}/market-quote/ltp"
+    async with httpx.AsyncClient(timeout=15.0) as client:
+        resp = await client.get(url, params={"instrument_key": instrument_key}, headers=_upstox_headers())
+        resp.raise_for_status()
+        data = resp.json().get("data", {})
+    for val in data.values():
+        if "last_price" in val:
+            return float(val["last_price"])
+    return None
+
+
+async def upstox_nearest_option_expiry(underlying_key: str) -> Optional[str]:
+    url = f"{UPSTOX_BASE}/option/contract"
+    async with httpx.AsyncClient(timeout=15.0) as client:
+        resp = await client.get(url, params={"instrument_key": underlying_key}, headers=_upstox_headers())
+        resp.raise_for_status()
+        contracts = resp.json().get("data", [])
+    expiries = sorted({c.get("expiry") for c in contracts if c.get("expiry")})
+    return expiries[0] if expiries else None
+
+
+async def upstox_option_chain(underlying_key: str, expiry_date: str) -> List[Dict[str, Any]]:
+    url = f"{UPSTOX_BASE}/option/chain"
+    async with httpx.AsyncClient(timeout=15.0) as client:
+        resp = await client.get(
+            url,
+            params={"instrument_key": underlying_key, "expiry_date": expiry_date},
+            headers=_upstox_headers(),
+        )
+        resp.raise_for_status()
+        return resp.json().get("data", [])
+
+
+async def upstox_find_atm_option(
+    underlying_key: str,
+    spot_price: float,
+    option_side: str,  # "CE" or "PE"
+) -> Optional[Dict[str, Any]]:
+    expiry = await upstox_nearest_option_expiry(underlying_key)
+    if not expiry:
+        return None
+    chain = await upstox_option_chain(underlying_key, expiry)
+    if not chain:
+        return None
+    atm_row = min(chain, key=lambda r: abs(float(r.get("strike_price", 0)) - spot_price))
+    node = atm_row.get("call_options" if option_side == "CE" else "put_options") or {}
+    ltp = float((node.get("market_data") or {}).get("ltp") or 0.0)
+    inst_key = node.get("instrument_key")
+    if not inst_key or ltp <= 0:
+        return None
+    return {
+        "instrument_key": inst_key,
+        "strike": float(atm_row["strike_price"]),
+        "expiry": expiry,
+        "ltp": ltp,
+    }
+
+
+async def upstox_find_mcx_crude_mini() -> Optional[Dict[str, Any]]:
+    """Find nearest active MCX CRUDEOILM futures instrument_key from Upstox master."""
+    today = datetime.now(timezone.utc).date().isoformat()
+    if _mcx_cache["loaded_date"] != today or not _mcx_cache["instruments"]:
+        async with httpx.AsyncClient(timeout=30.0) as client:
+            resp = await client.get(MCX_INSTRUMENTS_URL)
+            resp.raise_for_status()
+            decompressed = gzip.decompress(resp.content).decode("utf-8")
+            _mcx_cache["instruments"] = json.loads(decompressed)
+            _mcx_cache["loaded_date"] = today
+
+    now_ms = int(datetime.now(timezone.utc).timestamp() * 1000)
+    futs = [
+        inst
+        for inst in _mcx_cache["instruments"]
+        if inst.get("name") == "CRUDEOILM"
+        and inst.get("instrument_type") == "FUT"
+        and int(inst.get("expiry", 0)) > now_ms
+    ]
+    if not futs:
+        return None
+    nearest = min(futs, key=lambda x: int(x["expiry"]))
+    return {
+        "instrument_key": nearest["instrument_key"],
+        "trading_symbol": nearest.get("trading_symbol", "CRUDEOILM"),
+    }

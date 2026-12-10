@@ -13,6 +13,7 @@ class Settings:
     usd_inr_rate: float = float(os.getenv("USD_INR_RATE", "85.0"))
     crypto_futures_leverage: float = float(os.getenv("CRYPTO_FUTURES_LEVERAGE", "3.0"))
     india_broker: str = os.getenv("INDIA_BROKER", "none").lower().strip()
+    upstox_access_token: str = os.getenv("UPSTOX_ACCESS_TOKEN", "").strip()
     dhan_client_id: str = os.getenv("DHAN_CLIENT_ID", "")
     dhan_access_token: str = os.getenv("DHAN_ACCESS_TOKEN", "")
     shoonya_user_id: str = os.getenv("SHOONYA_USER_ID", "")
