@@ -8,6 +8,7 @@ load_dotenv()
 @dataclass(frozen=True)
 class Settings:
     db_path: str = os.getenv("DB_PATH", "paper_trades.db")
+    database_url: str = os.getenv("DATABASE_URL", "").strip()
     poll_interval_seconds: int = int(os.getenv("POLL_INTERVAL_SECONDS", "60"))
     initial_capital_inr: float = float(os.getenv("INITIAL_CAPITAL_INR", "10000"))
     usd_inr_rate: float = float(os.getenv("USD_INR_RATE", "85.0"))
