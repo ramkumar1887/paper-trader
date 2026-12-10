@@ -4,7 +4,7 @@ from app import db
 from app.config import settings
 from app.feeds.india_broker import (
     is_india_broker_configured,
-    upstox_find_atm_option,
+    upstox_find_mcx_atm_option,
     upstox_find_mcx_crude_mini,
     upstox_intraday_candles,
     upstox_ltp,
@@ -158,7 +158,7 @@ async def run() -> None:
 
     signal = "WAIT_EVENING_SIGNAL" if in_entry_window else "OUTSIDE_EVENING_WINDOW"
     if opt_side:
-        contract = await upstox_find_atm_option(fut_key, spot, opt_side)
+        contract = await upstox_find_mcx_atm_option(spot, opt_side)
         if contract:
             ltp = contract["ltp"]
             qty = max(1.0, round(settings.initial_capital_inr / ltp, 2))

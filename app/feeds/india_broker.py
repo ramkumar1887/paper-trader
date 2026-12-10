@@ -165,3 +165,35 @@ async def upstox_find_mcx_crude_mini() -> Optional[Dict[str, Any]]:
         "instrument_key": nearest["instrument_key"],
         "trading_symbol": nearest.get("trading_symbol", "CRUDEOILM"),
     }
+
+
+async def upstox_find_mcx_atm_option(
+    spot_price: float,
+    option_side: str,  # "CE" or "PE"
+) -> Optional[Dict[str, Any]]:
+    """Find nearest-expiry ATM CRUDEOILM option directly from MCX.json.gz and fetch live LTP."""
+    if not _mcx_cache["instruments"]:
+        await upstox_find_mcx_crude_mini()
+    now_ms = int(datetime.now(timezone.utc).timestamp() * 1000)
+    opts = [
+        inst
+        for inst in _mcx_cache["instruments"]
+        if inst.get("asset_symbol") == "CRUDEOILM"
+        and inst.get("instrument_type") == option_side
+        and int(inst.get("expiry", 0)) > now_ms
+        and inst.get("strike_price") is not None
+    ]
+    if not opts:
+        return None
+    nearest_exp = min(int(inst["expiry"]) for inst in opts)
+    exp_opts = [inst for inst in opts if int(inst["expiry"]) == nearest_exp]
+    atm = min(exp_opts, key=lambda x: abs(float(x["strike_price"]) - spot_price))
+    ltp = await upstox_ltp(atm["instrument_key"])
+    if not ltp or ltp <= 0:
+        return None
+    return {
+        "instrument_key": atm["instrument_key"],
+        "trading_symbol": atm.get("trading_symbol", ""),
+        "strike": float(atm["strike_price"]),
+        "ltp": float(ltp),
+    }
