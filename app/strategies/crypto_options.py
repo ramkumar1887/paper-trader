@@ -95,7 +95,10 @@ async def run() -> None:
         )
         return
 
-    closes = [c["close"] for c in candles]
+    closed_candles = candles[:-1] if len(candles) > 1 else []
+    closes = [c["close"] for c in closed_candles]
+    if len(closes) < 25:
+        return
     _, upper, lower, bb_width = bollinger_bands(closes, period=20, num_std=2.0)
 
     recent_widths = sorted(bb_width[-40:-1])

@@ -119,7 +119,8 @@ async def run() -> None:
         )
         return
 
-    if len(candles) < 22 or spot is None:
+    closed_candles = candles[:-1] if len(candles) > 1 else []
+    if len(closed_candles) < 22 or spot is None:
         db.upsert_strategy_state(
             STRATEGY_ID,
             STRATEGY_NAME,
@@ -129,23 +130,23 @@ async def run() -> None:
             capital_inr=settings.initial_capital_inr,
             last_signal="WARMING_UP",
             last_price=spot,
-            note=f"{fut['trading_symbol']} | Waiting for 22+ 15m candles.",
+            note=f"{fut['trading_symbol']} | Waiting for 22+ closed 15m candles.",
         )
         return
 
-    closes = [c["close"] for c in candles]
+    closes = [c["close"] for c in closed_candles]
     ema9 = ema(closes, 9)[-1]
     ema21 = ema(closes, 21)[-1]
     trs = [
         max(
-            candles[i]["high"] - candles[i]["low"],
-            abs(candles[i]["high"] - candles[i - 1]["close"]),
-            abs(candles[i]["low"] - candles[i - 1]["close"]),
+            closed_candles[i]["high"] - closed_candles[i]["low"],
+            abs(closed_candles[i]["high"] - closed_candles[i - 1]["close"]),
+            abs(closed_candles[i]["low"] - closed_candles[i - 1]["close"]),
         )
-        for i in range(max(1, len(candles) - 14), len(candles))
+        for i in range(max(1, len(closed_candles) - 14), len(closed_candles))
     ]
     atr14 = sum(trs) / len(trs) if trs else 0.0
-    last_bar = candles[-1]
+    last_bar = closed_candles[-1]
     bar_range = last_bar["high"] - last_bar["low"]
 
     opt_side = None

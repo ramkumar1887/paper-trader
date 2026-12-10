@@ -7,9 +7,11 @@ STRATEGY_ID = "crypto_futures_btc"
 STRATEGY_NAME = "BTC Perpetual EMA + RSI Momentum (3x)"
 MARKET = "Crypto Futures (Deribit)"
 STYLE = "Leveraged Perpetuals (3x Isolated)"
+_last_signal_candle_ts = None
 
 
 async def run() -> None:
+    global _last_signal_candle_ts
     try:
         candles = await get_candles("BTC-PERPETUAL", resolution="15", lookback_bars=60)
         ticker = await get_ticker("BTC-PERPETUAL")
@@ -26,7 +28,9 @@ async def run() -> None:
         )
         return
 
-    if len(candles) < 30:
+    # Use only closed 15m candles for indicator signals to avoid mid-candle whipsaws
+    closed_candles = candles[:-1] if len(candles) > 1 else []
+    if len(closed_candles) < 30:
         db.upsert_strategy_state(
             STRATEGY_ID,
             STRATEGY_NAME,
@@ -35,14 +39,16 @@ async def run() -> None:
             status="WARMING_UP",
             capital_inr=settings.initial_capital_inr,
             last_price=last_price,
-            note="Waiting for 30+ 15m candles.",
+            note="Waiting for 30+ closed 15m candles.",
         )
         return
 
-    closes = [c["close"] for c in candles]
+    closes = [c["close"] for c in closed_candles]
     ema9 = ema(closes, 9)
     ema21 = ema(closes, 21)
     rsi14 = rsi(closes, 14)
+    closed_ts = closed_candles[-1]["ts"]
+    is_new_closed_bar = _last_signal_candle_ts != closed_ts
 
     open_pos = db.get_open_position(STRATEGY_ID)
     if open_pos:
@@ -63,10 +69,12 @@ async def run() -> None:
             exit_reason = "STOP_LOSS"
         elif side == "SHORT" and last_price <= open_pos["take_profit"]:
             exit_reason = "TAKE_PROFIT"
-        elif side == "LONG" and ema9[-1] < ema21[-1]:
+        elif is_new_closed_bar and side == "LONG" and ema9[-1] < ema21[-1]:
             exit_reason = "EMA_CROSS_EXIT"
-        elif side == "SHORT" and ema9[-1] > ema21[-1]:
+        elif is_new_closed_bar and side == "SHORT" and ema9[-1] > ema21[-1]:
             exit_reason = "EMA_CROSS_EXIT"
+
+        _last_signal_candle_ts = closed_ts
 
         if exit_reason:
             db.close_position(
@@ -97,20 +105,23 @@ async def run() -> None:
         )
         return
 
-    # Flat: check entry signal on latest completed/current bar
-    signal = "WAIT"
-    if ema9[-1] > ema21[-1] and 45.0 <= rsi14[-1] <= 65.0:
-        side = "LONG"
-        sl = last_price * 0.985  # 1.5% spot move = 4.5% margin risk at 3x
-        tp = last_price * 1.030  # 3.0% spot move = 9.0% margin target (1:2 RR)
-        signal = "ENTER_LONG"
-    elif ema9[-1] < ema21[-1] and 35.0 <= rsi14[-1] <= 55.0:
-        side = "SHORT"
-        sl = last_price * 1.015
-        tp = last_price * 0.970
-        signal = "ENTER_SHORT"
-    else:
-        side = None
+    # Flat: only evaluate new entry on a newly closed 15m candle
+    signal = "WAIT_15M_CLOSE"
+    side = None
+    if is_new_closed_bar:
+        _last_signal_candle_ts = closed_ts
+        if ema9[-1] > ema21[-1] and 45.0 <= rsi14[-1] <= 65.0:
+            side = "LONG"
+            sl = last_price * 0.985  # 1.5% spot move = 4.5% margin risk at 3x
+            tp = last_price * 1.030  # 3.0% spot move = 9.0% margin target (1:2 RR)
+            signal = "ENTER_LONG"
+        elif ema9[-1] < ema21[-1] and 35.0 <= rsi14[-1] <= 55.0:
+            side = "SHORT"
+            sl = last_price * 1.015
+            tp = last_price * 0.970
+            signal = "ENTER_SHORT"
+        else:
+            signal = "WAIT"
 
     if side:
         margin_inr = settings.initial_capital_inr
