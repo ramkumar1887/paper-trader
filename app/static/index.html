@@ -106,14 +106,20 @@
   <script>
     const fmtInr = (n) => "₹" + Number(n || 0).toLocaleString("en-IN", { minimumFractionDigits: 2, maximumFractionDigits: 2 });
     const clsPnl = (n) => Number(n) >= 0 ? "pos" : "neg";
+    const isStaticHost = location.hostname.endsWith("github.io") || location.protocol === "file:";
 
     async function load() {
-      const res = await fetch("/api/snapshot");
+      const url = isStaticHost ? "./snapshot.json?t=" + Date.now() : "/api/snapshot";
+      const res = await fetch(url);
       const data = await res.json();
       render(data);
     }
 
     async function runNow() {
+      if (isStaticHost) {
+        window.open("https://github.com/ramkumar1887/paper-trader/actions", "_blank");
+        return;
+      }
       const res = await fetch("/api/run-now", { method: "POST" });
       const data = await res.json();
       render(data);
