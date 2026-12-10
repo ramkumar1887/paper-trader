@@ -58,6 +58,19 @@
     .READY, .WARMING_UP, .MARKET_CLOSED { background: rgba(59,130,246,0.15); color: var(--blue); }
     .pos { color: var(--green); }
     .neg { color: var(--red); }
+    .rules {
+      margin-top: 12px; padding-top: 10px; border-top: 1px dashed var(--border);
+      display: flex; flex-direction: column; gap: 6px; font-size: 0.78rem;
+    }
+    .rule-row { display: flex; align-items: flex-start; gap: 6px; line-height: 1.35; }
+    .rule-tag {
+      flex-shrink: 0; padding: 1px 6px; border-radius: 4px; font-weight: 700; font-size: 0.68rem;
+      text-transform: uppercase;
+    }
+    .tag-in { background: rgba(59,130,246,0.18); color: #60a5fa; }
+    .tag-sl { background: rgba(239,68,68,0.18); color: #f87171; }
+    .tag-tp { background: rgba(34,197,94,0.18); color: #4ade80; }
+    .tag-time { background: rgba(245,158,11,0.18); color: #fbbf24; }
     .table-wrap { overflow-x: auto; margin-bottom: 24px; }
     table {
       width: 100%; border-collapse: collapse; background: var(--card);
@@ -117,6 +130,33 @@
     const fmtAsset = (id, val) => (id && id.startsWith("india_") ? "₹" : "$") + Number(val || 0).toFixed(2);
     const isStaticHost = location.hostname.endsWith("github.io") || location.protocol === "file:";
 
+    const STRATEGY_RULES = {
+      crypto_futures_btc: {
+        entry: "15m EMA9 > EMA21 & RSI 45–65 (Long) or EMA9 < EMA21 & RSI 35–55 (Short) @ 3x",
+        sl: "1.5% spot move (~4.5% margin) or opposite EMA cross",
+        tp: "3.0% spot move (~9.0% margin, 1:2 RR)",
+        session: "24/7 Live (Deribit BTC-PERPETUAL)"
+      },
+      crypto_options_btc: {
+        entry: "1h Bollinger Width in bottom 25% squeeze + Upper/Lower band breakout → Buy near-ATM Call/Put",
+        sl: "-40% option premium",
+        tp: "+80% option premium (1:2 RR)",
+        session: "24/7 Live · Max hold 48h time-stop"
+      },
+      india_index_nifty: {
+        entry: "First 15m ORB breakout + price aligned with 9-EMA → Buy ATM Call/Put",
+        sl: "-25% option premium",
+        tp: "+50% option premium (1:2 RR)",
+        session: "Mon–Fri 09:15–15:15 IST (EOD auto square-off)"
+      },
+      india_commodity_mcx: {
+        entry: "18:00–22:30 IST: 15m bar range ≥ ATR(14) + EMA9/21 trend → Buy ATM CRUDEOILM Call/Put",
+        sl: "-30% option premium",
+        tp: "+60% option premium (1:2 RR)",
+        session: "Mon–Fri 18:00–23:15 IST (EOD auto square-off)"
+      }
+    };
+
     async function load() {
       const url = isStaticHost ? "./snapshot.json?t=" + Date.now() : "/api/snapshot";
       const res = await fetch(url);
@@ -161,6 +201,14 @@
       document.getElementById("strategies").innerHTML = strats.map(s => {
         const pos = openByStrat[s.strategy_id];
         const inTrade = pos ? fmtInr(pos.margin_inr) : "₹0.00";
+        const r = STRATEGY_RULES[s.strategy_id];
+        const rulesHtml = r ? `
+          <div class="rules">
+            <div class="rule-row"><span class="rule-tag tag-in">Entry</span><span>${r.entry}</span></div>
+            <div class="rule-row"><span class="rule-tag tag-sl">SL</span><span>${r.sl}</span></div>
+            <div class="rule-row"><span class="rule-tag tag-tp">TP</span><span>${r.tp}</span></div>
+            <div class="rule-row"><span class="rule-tag tag-time">Exit</span><span>${r.session}</span></div>
+          </div>` : "";
         return `
         <div class="card">
           <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;">
@@ -177,6 +225,7 @@
             <div>Price: <strong>${s.last_price ? ((s.strategy_id.startsWith("india_") ? "₹" : "$") + Number(s.last_price).toLocaleString()) : "-"}</strong></div>
           </div>
           <div class="sub" style="margin-top:10px;font-size:0.78rem;">${s.note || ""}</div>
+          ${rulesHtml}
         </div>
       `}).join("");
 
