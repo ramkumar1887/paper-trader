@@ -128,7 +128,7 @@ async def upstox_find_mcx_crude_mini() -> Optional[Dict[str, Any]]:
     futs = [
         inst
         for inst in _mcx_cache["instruments"]
-        if inst.get("name") == "CRUDEOILM"
+        if inst.get("asset_symbol") == "CRUDEOILM"
         and inst.get("instrument_type") == "FUT"
         and int(inst.get("expiry", 0)) > now_ms
     ]
