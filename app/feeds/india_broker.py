@@ -33,13 +33,14 @@ def _upstox_headers() -> Dict[str, str]:
 
 
 async def upstox_intraday_candles(instrument_key: str, interval: str = "15minute") -> List[Dict[str, float]]:
+    """Fetch 1-minute intraday candles from Upstox v2 and aggregate to 15-min bars if requested."""
     encoded = quote(instrument_key, safe="")
-    url = f"{UPSTOX_BASE}/historical-candle/intraday/{encoded}/{interval}"
+    url = f"{UPSTOX_BASE}/historical-candle/intraday/{encoded}/1minute"
     async with httpx.AsyncClient(timeout=15.0) as client:
         resp = await client.get(url, headers=_upstox_headers())
         resp.raise_for_status()
         raw = resp.json().get("data", {}).get("candles", [])
-    candles = [
+    candles_1m = [
         {
             "ts": c[0],
             "open": float(c[1]),
@@ -50,8 +51,33 @@ async def upstox_intraday_candles(instrument_key: str, interval: str = "15minute
         }
         for c in raw
     ]
-    candles.sort(key=lambda x: x["ts"])
-    return candles
+    candles_1m.sort(key=lambda x: x["ts"])
+    if interval == "1minute" or not candles_1m:
+        return candles_1m
+
+    # Aggregate 1-minute candles into 15-minute buckets
+    buckets: Dict[str, Dict[str, float]] = {}
+    for c in candles_1m:
+        dt = datetime.fromisoformat(c["ts"])
+        bucket_min = (dt.minute // 15) * 15
+        bucket_dt = dt.replace(minute=bucket_min, second=0, microsecond=0)
+        key = bucket_dt.isoformat()
+        if key not in buckets:
+            buckets[key] = {
+                "ts": key,
+                "open": c["open"],
+                "high": c["high"],
+                "low": c["low"],
+                "close": c["close"],
+                "volume": c["volume"],
+            }
+        else:
+            b = buckets[key]
+            b["high"] = max(b["high"], c["high"])
+            b["low"] = min(b["low"], c["low"])
+            b["close"] = c["close"]
+            b["volume"] += c["volume"]
+    return [buckets[k] for k in sorted(buckets.keys())]
 
 
 async def upstox_ltp(instrument_key: str) -> Optional[float]:
