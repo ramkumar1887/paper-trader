@@ -6,13 +6,13 @@
       "market": "Crypto Futures (Deribit)",
       "style": "Leveraged Perpetuals (3x Isolated)",
       "status": "LIVE_PAPER",
-      "last_run_at": "2026-12-11T06:36:18.712565+00:00",
-      "last_signal": "CLOSED_SHORT (TAKE_PROFIT)",
-      "last_price": 46698.21,
+      "last_run_at": "2026-12-11T23:56:46.040987+00:00",
+      "last_signal": "ENTER_LONG",
+      "last_price": 46913.61,
       "capital_inr": 10934.85,
       "realized_pnl_inr": 934.85,
       "unrealized_pnl_inr": 0.0,
-      "note": "EMA9=46631.8 EMA21=46762.9 RSI14=40.5"
+      "note": "EMA9=46759.8 EMA21=46695.4 RSI14=59.8"
     },
     {
       "strategy_id": "crypto_options_btc",
@@ -20,13 +20,13 @@
       "market": "Crypto Options (Deribit)",
       "style": "Option Buying (Defined Risk)",
       "status": "LIVE_PAPER",
-      "last_run_at": "2026-12-11T06:36:18.706407+00:00",
+      "last_run_at": "2026-12-11T23:56:46.035270+00:00",
       "last_signal": "WAIT_SQUEEZE",
-      "last_price": 46698.21,
+      "last_price": 46913.61,
       "capital_inr": 10000.0,
       "realized_pnl_inr": 0.0,
       "unrealized_pnl_inr": 0.0,
-      "note": "BBWidth=4.31% (Squeeze<=4.82%)"
+      "note": "BBWidth=2.33% (Squeeze<=3.18%)"
     },
     {
       "strategy_id": "india_commodity_mcx",
@@ -34,7 +34,7 @@
       "market": "Indian Commodity Options (MCX)",
       "style": "Evening Session Option Buying",
       "status": "WAITING_FOR_BROKER_CREDS",
-      "last_run_at": "2026-12-11T06:36:18.328496+00:00",
+      "last_run_at": "2026-12-11T23:56:45.743429+00:00",
       "last_signal": "NEEDS_UPSTOX_TOKEN",
       "last_price": null,
       "capital_inr": 10000.0,
@@ -48,7 +48,7 @@
       "market": "Indian Index Options (NSE)",
       "style": "Intraday Option Buying",
       "status": "WAITING_FOR_BROKER_CREDS",
-      "last_run_at": "2026-12-11T06:36:18.327179+00:00",
+      "last_run_at": "2026-12-11T23:56:45.740219+00:00",
       "last_signal": "NEEDS_UPSTOX_TOKEN",
       "last_price": null,
       "capital_inr": 10000.0,
@@ -57,7 +57,26 @@
       "note": "Set UPSTOX_ACCESS_TOKEN in Railway/env to stream live NSE Nifty 50 options."
     }
   ],
-  "open_positions": [],
+  "open_positions": [
+    {
+      "id": 2,
+      "strategy_id": "crypto_futures_btc",
+      "symbol": "BTC-PERPETUAL",
+      "side": "LONG",
+      "quantity": 0.007523,
+      "leverage": 3.0,
+      "entry_price": 46913.61,
+      "current_price": 46913.61,
+      "stop_loss": 46209.91,
+      "take_profit": 48321.02,
+      "margin_inr": 10000.0,
+      "unrealized_pnl_inr": 0.0,
+      "opened_at": "2026-12-11T23:56:46.039710+00:00",
+      "status": "OPEN",
+      "commission_inr": 15.0,
+      "display_symbol": "BTC-PERPETUAL"
+    }
+  ],
   "recent_trades": [
     {
       "id": 1,
@@ -79,5 +98,5 @@
     }
   ],
   "storage_backend": "sqlite",
-  "server_time_utc": "2026-12-11T06:36:18.713417+00:00"
+  "server_time_utc": "2026-12-11T23:56:46.042618+00:00"
 }
