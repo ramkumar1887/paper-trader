@@ -9,8 +9,10 @@ from app.config import settings
 
 UPSTOX_BASE = "https://api.upstox.com/v2"
 MCX_INSTRUMENTS_URL = "https://assets.upstox.com/market-quote/instruments/exchange/MCX.json.gz"
+NSE_INSTRUMENTS_URL = "https://assets.upstox.com/market-quote/instruments/exchange/NSE.json.gz"
 
 _mcx_cache: Dict[str, Any] = {"loaded_date": None, "instruments": []}
+_nse_symbol_cache: Dict[str, Any] = {"loaded_date": None, "map": {}}
 
 
 def is_india_broker_configured() -> bool:
@@ -133,10 +135,28 @@ async def upstox_find_atm_option(
         return None
     return {
         "instrument_key": inst_key,
+        "display_symbol": f"NIFTY {int(atm_row['strike_price'])} {option_side} ({expiry})",
         "strike": float(atm_row["strike_price"]),
         "expiry": expiry,
         "ltp": ltp,
     }
+
+
+async def upstox_resolve_nse_symbol(instrument_key: str) -> Optional[str]:
+    today = datetime.now(timezone.utc).date().isoformat()
+    if _nse_symbol_cache["loaded_date"] != today or not _nse_symbol_cache["map"]:
+        async with httpx.AsyncClient(timeout=30.0) as client:
+            resp = await client.get(NSE_INSTRUMENTS_URL)
+            resp.raise_for_status()
+            decompressed = gzip.decompress(resp.content).decode("utf-8")
+            items = json.loads(decompressed)
+            _nse_symbol_cache["map"] = {
+                x["instrument_key"]: x.get("trading_symbol", "")
+                for x in items
+                if x.get("instrument_key")
+            }
+            _nse_symbol_cache["loaded_date"] = today
+    return _nse_symbol_cache["map"].get(instrument_key) or None
 
 
 async def upstox_find_mcx_crude_mini() -> Optional[Dict[str, Any]]:
@@ -193,6 +213,7 @@ async def upstox_find_mcx_atm_option(
         return None
     return {
         "instrument_key": atm["instrument_key"],
+        "display_symbol": atm.get("trading_symbol") or f"CRUDEOILM {int(atm['strike_price'])} {option_side}",
         "trading_symbol": atm.get("trading_symbol", ""),
         "strike": float(atm["strike_price"]),
         "ltp": float(ltp),

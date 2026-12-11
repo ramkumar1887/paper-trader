@@ -232,7 +232,7 @@
       document.getElementById("open-positions").innerHTML = openRows.length
         ? openRows.map(p => `
           <tr>
-            <td>${p.strategy_id}</td><td>${p.symbol}</td><td>${p.side}</td><td>${p.leverage}x</td>
+            <td>${p.strategy_id}</td><td>${p.display_symbol || p.symbol}</td><td>${p.side}</td><td>${p.leverage}x</td>
             <td><strong>${fmtInr(p.margin_inr)}</strong></td>
             <td>${fmtAsset(p.strategy_id, p.entry_price)}</td><td>${fmtAsset(p.strategy_id, p.current_price)}</td>
             <td>${fmtAsset(p.strategy_id, p.stop_loss)} / ${fmtAsset(p.strategy_id, p.take_profit)}</td>
@@ -245,7 +245,7 @@
       document.getElementById("closed-trades").innerHTML = closedRows.length
         ? closedRows.map(t => `
           <tr>
-            <td>${t.strategy_id}</td><td>${t.symbol}</td><td>${t.side}</td>
+            <td>${t.strategy_id}</td><td>${t.display_symbol || t.symbol}</td><td>${t.side}</td>
             <td>${fmtInr(t.margin_inr)}</td>
             <td>${fmtAsset(t.strategy_id, t.entry_price)}</td><td>${fmtAsset(t.strategy_id, t.exit_price)}</td>
             <td class="neg">-${fmtInr(t.commission_inr)}</td>

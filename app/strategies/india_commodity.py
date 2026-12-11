@@ -165,6 +165,7 @@ async def run() -> None:
             db.open_position(
                 strategy_id=STRATEGY_ID,
                 symbol=contract["instrument_key"],
+                display_symbol=contract["display_symbol"],
                 side=f"BUY_{opt_side}",
                 quantity=qty,
                 leverage=1.0,

@@ -7,6 +7,7 @@ from app.feeds.india_broker import (
     upstox_find_atm_option,
     upstox_intraday_candles,
     upstox_ltp,
+    upstox_resolve_nse_symbol,
 )
 from app.strategies.indicators import ema
 
@@ -55,6 +56,13 @@ async def run() -> None:
 
     open_pos = db.get_open_position(STRATEGY_ID)
     if open_pos:
+        if not open_pos.get("display_symbol") or open_pos.get("display_symbol") == open_pos["symbol"]:
+            try:
+                resolved = await upstox_resolve_nse_symbol(open_pos["symbol"])
+                if resolved:
+                    db.set_position_display_symbol(open_pos["id"], resolved)
+            except Exception:
+                pass
         try:
             opt_ltp = await upstox_ltp(open_pos["symbol"]) or open_pos["current_price"]
         except Exception:
@@ -151,6 +159,7 @@ async def run() -> None:
             db.open_position(
                 strategy_id=STRATEGY_ID,
                 symbol=contract["instrument_key"],
+                display_symbol=contract["display_symbol"],
                 side=f"BUY_{opt_side}",
                 quantity=qty,
                 leverage=1.0,

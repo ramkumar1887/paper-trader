@@ -78,6 +78,7 @@ def init_db() -> None:
                 id {id_col},
                 strategy_id TEXT NOT NULL,
                 symbol TEXT NOT NULL,
+                display_symbol TEXT,
                 side TEXT NOT NULL,
                 quantity DOUBLE PRECISION NOT NULL,
                 leverage DOUBLE PRECISION NOT NULL DEFAULT 1.0,
@@ -99,6 +100,7 @@ def init_db() -> None:
                 id {id_col},
                 strategy_id TEXT NOT NULL,
                 symbol TEXT NOT NULL,
+                display_symbol TEXT,
                 side TEXT NOT NULL,
                 quantity DOUBLE PRECISION NOT NULL,
                 leverage DOUBLE PRECISION NOT NULL DEFAULT 1.0,
@@ -117,17 +119,23 @@ def init_db() -> None:
         # Lightweight column migrations for existing tables
         if USE_POSTGRES:
             cur.execute("ALTER TABLE positions ADD COLUMN IF NOT EXISTS commission_inr DOUBLE PRECISION NOT NULL DEFAULT 0.0")
+            cur.execute("ALTER TABLE positions ADD COLUMN IF NOT EXISTS display_symbol TEXT")
             cur.execute("ALTER TABLE trades ADD COLUMN IF NOT EXISTS margin_inr DOUBLE PRECISION NOT NULL DEFAULT 0.0")
             cur.execute("ALTER TABLE trades ADD COLUMN IF NOT EXISTS commission_inr DOUBLE PRECISION NOT NULL DEFAULT 0.0")
+            cur.execute("ALTER TABLE trades ADD COLUMN IF NOT EXISTS display_symbol TEXT")
         else:
             pos_cols = {r["name"] for r in cur.execute("PRAGMA table_info(positions)").fetchall()}
             if "commission_inr" not in pos_cols:
                 cur.execute("ALTER TABLE positions ADD COLUMN commission_inr REAL NOT NULL DEFAULT 0.0")
+            if "display_symbol" not in pos_cols:
+                cur.execute("ALTER TABLE positions ADD COLUMN display_symbol TEXT")
             trade_cols = {r["name"] for r in cur.execute("PRAGMA table_info(trades)").fetchall()}
             if "margin_inr" not in trade_cols:
                 cur.execute("ALTER TABLE trades ADD COLUMN margin_inr REAL NOT NULL DEFAULT 0.0")
             if "commission_inr" not in trade_cols:
                 cur.execute("ALTER TABLE trades ADD COLUMN commission_inr REAL NOT NULL DEFAULT 0.0")
+            if "display_symbol" not in trade_cols:
+                cur.execute("ALTER TABLE trades ADD COLUMN display_symbol TEXT")
 
 
 def upsert_strategy_state(
@@ -209,6 +217,7 @@ def open_position(
     stop_loss: float,
     take_profit: float,
     margin_inr: float,
+    display_symbol: Optional[str] = None,
 ) -> int:
     now = utc_now_iso()
     p = _ph()
@@ -219,14 +228,15 @@ def open_position(
         cur.execute(
             f"""
             INSERT INTO positions (
-                strategy_id, symbol, side, quantity, leverage,
+                strategy_id, symbol, display_symbol, side, quantity, leverage,
                 entry_price, current_price, stop_loss, take_profit,
                 margin_inr, commission_inr, unrealized_pnl_inr, opened_at, status
-            ) VALUES ({p}, {p}, {p}, {p}, {p}, {p}, {p}, {p}, {p}, {p}, {p}, 0.0, {p}, 'OPEN'){returning}
+            ) VALUES ({p}, {p}, {p}, {p}, {p}, {p}, {p}, {p}, {p}, {p}, {p}, {p}, 0.0, {p}, 'OPEN'){returning}
             """,
             (
                 strategy_id,
                 symbol,
+                display_symbol or symbol,
                 side,
                 quantity,
                 leverage,
@@ -242,6 +252,13 @@ def open_position(
         if USE_POSTGRES:
             return int(cur.fetchone()["id"])
         return int(cur.lastrowid)
+
+
+def set_position_display_symbol(position_id: int, display_symbol: str) -> None:
+    p = _ph()
+    with get_conn() as conn:
+        cur = conn.cursor()
+        cur.execute(f"UPDATE positions SET display_symbol = {p} WHERE id = {p}", (display_symbol, position_id))
 
 
 def update_position_mtm(position_id: int, current_price: float, unrealized_pnl_inr: float) -> None:
@@ -286,14 +303,15 @@ def close_position(
         cur.execute(
             f"""
             INSERT INTO trades (
-                strategy_id, symbol, side, quantity, leverage,
+                strategy_id, symbol, display_symbol, side, quantity, leverage,
                 entry_price, exit_price, margin_inr, commission_inr,
                 pnl_inr, pnl_pct, exit_reason, opened_at, closed_at
-            ) VALUES ({p}, {p}, {p}, {p}, {p}, {p}, {p}, {p}, {p}, {p}, {p}, {p}, {p}, {p})
+            ) VALUES ({p}, {p}, {p}, {p}, {p}, {p}, {p}, {p}, {p}, {p}, {p}, {p}, {p}, {p}, {p})
             """,
             (
                 strategy_id,
                 pos["symbol"],
+                pos.get("display_symbol") or pos["symbol"],
                 pos["side"],
                 pos["quantity"],
                 leverage,
