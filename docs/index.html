@@ -24,27 +24,27 @@
       color: var(--text);
       padding: 24px;
     }
-    .container { max-width: 1200px; margin: 0 auto; }
+    .container { max-width: 1280px; margin: 0 auto; }
     header {
       display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center;
       gap: 12px; margin-bottom: 24px;
     }
     h1 { margin: 0; font-size: 1.5rem; }
-    .sub { color: var(--muted); font-size: 0.9rem; margin-top: 4px; }
+    .sub { color: var(--muted); font-size: 0.88rem; margin-top: 4px; }
     button {
       background: var(--blue); color: #fff; border: none; padding: 10px 16px;
       border-radius: 8px; cursor: pointer; font-weight: 600;
     }
     button:hover { opacity: 0.9; }
     .summary {
-      display: grid; grid-template-columns: repeat(auto-fit, minmax(200px, 1fr));
+      display: grid; grid-template-columns: repeat(auto-fit, minmax(190px, 1fr));
       gap: 14px; margin-bottom: 24px;
     }
     .kpi, .card {
       background: var(--card); border: 1px solid var(--border); border-radius: 12px; padding: 16px;
     }
-    .kpi-label { color: var(--muted); font-size: 0.8rem; text-transform: uppercase; }
-    .kpi-val { font-size: 1.4rem; font-weight: 700; margin-top: 6px; }
+    .kpi-label { color: var(--muted); font-size: 0.78rem; text-transform: uppercase; }
+    .kpi-val { font-size: 1.35rem; font-weight: 700; margin-top: 6px; }
     .grid {
       display: grid; grid-template-columns: repeat(auto-fit, minmax(270px, 1fr));
       gap: 16px; margin-bottom: 28px;
@@ -55,14 +55,28 @@
     .LIVE_PAPER { background: rgba(34,197,94,0.15); color: var(--green); }
     .WAITING_FOR_BROKER_CREDS { background: rgba(245,158,11,0.15); color: var(--amber); }
     .FEED_ERROR { background: rgba(239,68,68,0.15); color: var(--red); }
-    .READY, .WARMING_UP { background: rgba(59,130,246,0.15); color: var(--blue); }
+    .READY, .WARMING_UP, .MARKET_CLOSED { background: rgba(59,130,246,0.15); color: var(--blue); }
     .pos { color: var(--green); }
     .neg { color: var(--red); }
+    .rules {
+      margin-top: 12px; padding-top: 10px; border-top: 1px dashed var(--border);
+      display: flex; flex-direction: column; gap: 6px; font-size: 0.78rem;
+    }
+    .rule-row { display: flex; align-items: flex-start; gap: 6px; line-height: 1.35; }
+    .rule-tag {
+      flex-shrink: 0; padding: 1px 6px; border-radius: 4px; font-weight: 700; font-size: 0.68rem;
+      text-transform: uppercase;
+    }
+    .tag-in { background: rgba(59,130,246,0.18); color: #60a5fa; }
+    .tag-sl { background: rgba(239,68,68,0.18); color: #f87171; }
+    .tag-tp { background: rgba(34,197,94,0.18); color: #4ade80; }
+    .tag-time { background: rgba(245,158,11,0.18); color: #fbbf24; }
+    .table-wrap { overflow-x: auto; margin-bottom: 24px; }
     table {
       width: 100%; border-collapse: collapse; background: var(--card);
-      border: 1px solid var(--border); border-radius: 12px; overflow: hidden; margin-bottom: 24px;
+      border: 1px solid var(--border); border-radius: 12px; overflow: hidden;
     }
-    th, td { padding: 11px 14px; text-align: left; border-bottom: 1px solid var(--border); font-size: 0.88rem; }
+    th, td { padding: 10px 12px; text-align: left; border-bottom: 1px solid var(--border); font-size: 0.84rem; white-space: nowrap; }
     th { color: var(--muted); font-weight: 600; background: rgba(255,255,255,0.02); }
     .empty { color: var(--muted); text-align: center; padding: 20px; }
   </style>
@@ -81,32 +95,67 @@
     <div class="grid" id="strategies"></div>
 
     <h3>Open Paper Positions</h3>
-    <table>
-      <thead>
-        <tr>
-          <th>Strategy</th><th>Symbol</th><th>Side</th><th>Lev</th>
-          <th>Entry</th><th>Current</th><th>SL / TP</th><th>Unrealized PnL</th>
-        </tr>
-      </thead>
-      <tbody id="open-positions"></tbody>
-    </table>
+    <div class="table-wrap">
+      <table>
+        <thead>
+          <tr>
+            <th>Strategy</th><th>Symbol</th><th>Side</th><th>Lev</th>
+            <th>Capital Used</th><th>Entry</th><th>Current</th><th>SL / TP</th>
+            <th>Entry Fee</th><th>Unrealized PnL</th><th>Opened At</th>
+          </tr>
+        </thead>
+        <tbody id="open-positions"></tbody>
+      </table>
+    </div>
 
-    <h3>Closed Paper Trades</h3>
-    <table>
-      <thead>
-        <tr>
-          <th>Strategy</th><th>Symbol</th><th>Side</th><th>Entry</th>
-          <th>Exit</th><th>PnL (INR)</th><th>PnL (%)</th><th>Reason</th><th>Closed At</th>
-        </tr>
-      </thead>
-      <tbody id="closed-trades"></tbody>
-    </table>
+    <h3>Closed Paper Trades (Net of Commission)</h3>
+    <div class="table-wrap">
+      <table>
+        <thead>
+          <tr>
+            <th>Strategy</th><th>Symbol</th><th>Side</th><th>Capital Used</th>
+            <th>Entry</th><th>Exit</th><th>Commission</th><th>Net PnL (INR)</th>
+            <th>Net %</th><th>Reason</th><th>Opened At</th><th>Closed At</th>
+          </tr>
+        </thead>
+        <tbody id="closed-trades"></tbody>
+      </table>
+    </div>
   </div>
 
   <script>
     const fmtInr = (n) => "₹" + Number(n || 0).toLocaleString("en-IN", { minimumFractionDigits: 2, maximumFractionDigits: 2 });
     const clsPnl = (n) => Number(n) >= 0 ? "pos" : "neg";
+    const fmtTime = (iso) => iso ? new Date(iso).toLocaleString("en-IN", { dateStyle: "short", timeStyle: "short", hour12: false }) : "-";
+    const fmtAsset = (id, val) => (id && id.startsWith("india_") ? "₹" : "$") + Number(val || 0).toFixed(2);
     const isStaticHost = location.hostname.endsWith("github.io") || location.protocol === "file:";
+
+    const STRATEGY_RULES = {
+      crypto_futures_btc: {
+        entry: "15m EMA9 > EMA21 & RSI 45–65 (Long) or EMA9 < EMA21 & RSI 35–55 (Short) @ 3x",
+        sl: "1.5% spot move (~4.5% margin) or opposite EMA cross",
+        tp: "3.0% spot move (~9.0% margin, 1:2 RR)",
+        session: "24/7 Live (Deribit BTC-PERPETUAL)"
+      },
+      crypto_options_btc: {
+        entry: "1h Bollinger Width in bottom 25% squeeze + Upper/Lower band breakout → Buy near-ATM Call/Put",
+        sl: "-40% option premium",
+        tp: "+80% option premium (1:2 RR)",
+        session: "24/7 Live · Max hold 48h time-stop"
+      },
+      india_index_nifty: {
+        entry: "First 15m ORB breakout + price aligned with 9-EMA → Buy ATM Call/Put",
+        sl: "-25% option premium",
+        tp: "+50% option premium (1:2 RR)",
+        session: "Mon–Fri 09:15–15:15 IST (EOD auto square-off)"
+      },
+      india_commodity_mcx: {
+        entry: "18:00–22:30 IST: 15m bar range ≥ ATR(14) + EMA9/21 trend → Buy ATM CRUDEOILM Call/Put",
+        sl: "-30% option premium",
+        tp: "+60% option premium (1:2 RR)",
+        session: "Mon–Fri 18:00–23:15 IST (EOD auto square-off)"
+      }
+    };
 
     async function load() {
       const url = isStaticHost ? "./snapshot.json?t=" + Date.now() : "/api/snapshot";
@@ -126,20 +175,41 @@
     }
 
     function render(data) {
-      document.getElementById("updated").textContent = "Last server sync (UTC): " + data.server_time_utc;
+      const storage = (data.storage_backend || "sqlite").toUpperCase();
+      document.getElementById("updated").textContent =
+        `Last sync: ${fmtTime(data.server_time_utc)} | Storage: ${storage} | Auto-refresh: 15s`;
+
       const strats = data.strategies || [];
+      const openRows = data.open_positions || [];
+      const closedRows = data.recent_trades || [];
+      const openByStrat = Object.fromEntries(openRows.map(p => [p.strategy_id, p]));
+
       const totalCap = strats.reduce((a, s) => a + s.capital_inr, 0);
       const totalReal = strats.reduce((a, s) => a + s.realized_pnl_inr, 0);
       const totalUnreal = strats.reduce((a, s) => a + s.unrealized_pnl_inr, 0);
+      const totalComm = closedRows.reduce((a, t) => a + Number(t.commission_inr || 0), 0)
+        + openRows.reduce((a, p) => a + Number(p.commission_inr || 0), 0);
 
       document.getElementById("summary").innerHTML = `
         <div class="kpi"><div class="kpi-label">Total Paper Equity</div><div class="kpi-val">${fmtInr(totalCap + totalUnreal)}</div></div>
-        <div class="kpi"><div class="kpi-label">Realized PnL</div><div class="kpi-val ${clsPnl(totalReal)}">${fmtInr(totalReal)}</div></div>
+        <div class="kpi"><div class="kpi-label">Net Realized PnL</div><div class="kpi-val ${clsPnl(totalReal)}">${fmtInr(totalReal)}</div></div>
         <div class="kpi"><div class="kpi-label">Unrealized PnL</div><div class="kpi-val ${clsPnl(totalUnreal)}">${fmtInr(totalUnreal)}</div></div>
-        <div class="kpi"><div class="kpi-label">Closed Trades</div><div class="kpi-val">${(data.recent_trades || []).length}</div></div>
+        <div class="kpi"><div class="kpi-label">Total Commissions</div><div class="kpi-val neg">-${fmtInr(totalComm)}</div></div>
+        <div class="kpi"><div class="kpi-label">Closed Trades</div><div class="kpi-val">${closedRows.length}</div></div>
       `;
 
-      document.getElementById("strategies").innerHTML = strats.map(s => `
+      document.getElementById("strategies").innerHTML = strats.map(s => {
+        const pos = openByStrat[s.strategy_id];
+        const inTrade = pos ? fmtInr(pos.margin_inr) : "₹0.00";
+        const r = STRATEGY_RULES[s.strategy_id];
+        const rulesHtml = r ? `
+          <div class="rules">
+            <div class="rule-row"><span class="rule-tag tag-in">Entry</span><span>${r.entry}</span></div>
+            <div class="rule-row"><span class="rule-tag tag-sl">SL</span><span>${r.sl}</span></div>
+            <div class="rule-row"><span class="rule-tag tag-tp">TP</span><span>${r.tp}</span></div>
+            <div class="rule-row"><span class="rule-tag tag-time">Exit</span><span>${r.session}</span></div>
+          </div>` : "";
+        return `
         <div class="card">
           <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;">
             <strong>${s.market}</strong>
@@ -148,37 +218,43 @@
           <div style="margin-top:6px;font-weight:600;">${s.name}</div>
           <div class="sub">${s.style}</div>
           <div style="margin-top:12px;font-size:0.9rem;">
-            <div>Capital: <strong>${fmtInr(s.capital_inr)}</strong></div>
-            <div>Realized: <strong class="${clsPnl(s.realized_pnl_inr)}">${fmtInr(s.realized_pnl_inr)}</strong></div>
+            <div>Total Capital: <strong>${fmtInr(s.capital_inr)}</strong></div>
+            <div>Capital In Trade: <strong>${inTrade}</strong></div>
+            <div>Net Realized: <strong class="${clsPnl(s.realized_pnl_inr)}">${fmtInr(s.realized_pnl_inr)}</strong></div>
             <div>Signal: <code>${s.last_signal || "-"}</code></div>
-            <div>Price: <strong>${s.last_price ? "$" + Number(s.last_price).toLocaleString() : "-"}</strong></div>
+            <div>Price: <strong>${s.last_price ? ((s.strategy_id.startsWith("india_") ? "₹" : "$") + Number(s.last_price).toLocaleString()) : "-"}</strong></div>
           </div>
           <div class="sub" style="margin-top:10px;font-size:0.78rem;">${s.note || ""}</div>
+          ${rulesHtml}
         </div>
-      `).join("");
+      `}).join("");
 
-      const openRows = data.open_positions || [];
       document.getElementById("open-positions").innerHTML = openRows.length
         ? openRows.map(p => `
           <tr>
-            <td>${p.strategy_id}</td><td>${p.symbol}</td><td>${p.side}</td><td>${p.leverage}x</td>
-            <td>$${Number(p.entry_price).toFixed(2)}</td><td>$${Number(p.current_price).toFixed(2)}</td>
-            <td>$${Number(p.stop_loss).toFixed(2)} / $${Number(p.take_profit).toFixed(2)}</td>
+            <td>${p.strategy_id}</td><td>${p.display_symbol || p.symbol}</td><td>${p.side}</td><td>${p.leverage}x</td>
+            <td><strong>${fmtInr(p.margin_inr)}</strong></td>
+            <td>${fmtAsset(p.strategy_id, p.entry_price)}</td><td>${fmtAsset(p.strategy_id, p.current_price)}</td>
+            <td>${fmtAsset(p.strategy_id, p.stop_loss)} / ${fmtAsset(p.strategy_id, p.take_profit)}</td>
+            <td class="neg">-${fmtInr(p.commission_inr)}</td>
             <td class="${clsPnl(p.unrealized_pnl_inr)}">${fmtInr(p.unrealized_pnl_inr)}</td>
+            <td>${fmtTime(p.opened_at)}</td>
           </tr>`).join("")
-        : `<tr><td colspan="8" class="empty">No open paper positions right now.</td></tr>`;
+        : `<tr><td colspan="11" class="empty">No open paper positions right now.</td></tr>`;
 
-      const closedRows = data.recent_trades || [];
       document.getElementById("closed-trades").innerHTML = closedRows.length
         ? closedRows.map(t => `
           <tr>
-            <td>${t.strategy_id}</td><td>${t.symbol}</td><td>${t.side}</td>
-            <td>$${Number(t.entry_price).toFixed(2)}</td><td>$${Number(t.exit_price).toFixed(2)}</td>
+            <td>${t.strategy_id}</td><td>${t.display_symbol || t.symbol}</td><td>${t.side}</td>
+            <td>${fmtInr(t.margin_inr)}</td>
+            <td>${fmtAsset(t.strategy_id, t.entry_price)}</td><td>${fmtAsset(t.strategy_id, t.exit_price)}</td>
+            <td class="neg">-${fmtInr(t.commission_inr)}</td>
             <td class="${clsPnl(t.pnl_inr)}">${fmtInr(t.pnl_inr)}</td>
             <td class="${clsPnl(t.pnl_pct)}">${Number(t.pnl_pct).toFixed(2)}%</td>
-            <td>${t.exit_reason}</td><td>${t.closed_at}</td>
+            <td>${t.exit_reason}</td>
+            <td>${fmtTime(t.opened_at)}</td><td>${fmtTime(t.closed_at)}</td>
           </tr>`).join("")
-        : `<tr><td colspan="9" class="empty">No closed trades yet — strategies are monitoring live feeds.</td></tr>`;
+        : `<tr><td colspan="12" class="empty">No closed trades yet — strategies are monitoring live feeds.</td></tr>`;
     }
 
     load();

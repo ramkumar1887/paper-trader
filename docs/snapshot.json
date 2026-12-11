@@ -6,13 +6,13 @@
       "market": "Crypto Futures (Deribit)",
       "style": "Leveraged Perpetuals (3x Isolated)",
       "status": "LIVE_PAPER",
-      "last_run_at": "2026-12-10T13:01:19.426065+00:00",
-      "last_signal": "HOLD_SHORT (-0.19%)",
-      "last_price": 48255.28,
-      "capital_inr": 10000.0,
-      "realized_pnl_inr": 0.0,
-      "unrealized_pnl_inr": -18.78068034709878,
-      "note": "EMA9=48174.3 EMA21=48174.4 RSI14=50.8"
+      "last_run_at": "2026-12-11T06:36:18.712565+00:00",
+      "last_signal": "CLOSED_SHORT (TAKE_PROFIT)",
+      "last_price": 46698.21,
+      "capital_inr": 10934.85,
+      "realized_pnl_inr": 934.85,
+      "unrealized_pnl_inr": 0.0,
+      "note": "EMA9=46631.8 EMA21=46762.9 RSI14=40.5"
     },
     {
       "strategy_id": "crypto_options_btc",
@@ -20,13 +20,13 @@
       "market": "Crypto Options (Deribit)",
       "style": "Option Buying (Defined Risk)",
       "status": "LIVE_PAPER",
-      "last_run_at": "2026-12-10T13:01:19.436937+00:00",
+      "last_run_at": "2026-12-11T06:36:18.706407+00:00",
       "last_signal": "WAIT_SQUEEZE",
-      "last_price": 48255.28,
+      "last_price": 46698.21,
       "capital_inr": 10000.0,
       "realized_pnl_inr": 0.0,
       "unrealized_pnl_inr": 0.0,
-      "note": "BBWidth=7.81% (Squeeze<=3.79%)"
+      "note": "BBWidth=4.31% (Squeeze<=4.82%)"
     },
     {
       "strategy_id": "india_commodity_mcx",
@@ -34,13 +34,13 @@
       "market": "Indian Commodity Options (MCX)",
       "style": "Evening Session Option Buying",
       "status": "WAITING_FOR_BROKER_CREDS",
-      "last_run_at": "2026-12-10T13:01:19.129504+00:00",
-      "last_signal": "NEEDS_FREE_BROKER_API",
+      "last_run_at": "2026-12-11T06:36:18.328496+00:00",
+      "last_signal": "NEEDS_UPSTOX_TOKEN",
       "last_price": null,
       "capital_inr": 10000.0,
       "realized_pnl_inr": 0.0,
       "unrealized_pnl_inr": 0.0,
-      "note": "Set INDIA_BROKER (dhan/shoonya/angelone) + free API keys in .env to stream live MCX Crude Oil Mini options."
+      "note": "Set UPSTOX_ACCESS_TOKEN in Railway/env to stream live MCX Crude Oil Mini options."
     },
     {
       "strategy_id": "india_index_nifty",
@@ -48,16 +48,17 @@
       "market": "Indian Index Options (NSE)",
       "style": "Intraday Option Buying",
       "status": "WAITING_FOR_BROKER_CREDS",
-      "last_run_at": "2026-12-10T13:01:19.085113+00:00",
-      "last_signal": "NEEDS_FREE_BROKER_API",
+      "last_run_at": "2026-12-11T06:36:18.327179+00:00",
+      "last_signal": "NEEDS_UPSTOX_TOKEN",
       "last_price": null,
       "capital_inr": 10000.0,
       "realized_pnl_inr": 0.0,
       "unrealized_pnl_inr": 0.0,
-      "note": "Set INDIA_BROKER (dhan/shoonya/angelone) + free API keys in .env to stream live NSE Nifty options."
+      "note": "Set UPSTOX_ACCESS_TOKEN in Railway/env to stream live NSE Nifty 50 options."
     }
   ],
-  "open_positions": [
+  "open_positions": [],
+  "recent_trades": [
     {
       "id": 1,
       "strategy_id": "crypto_futures_btc",
@@ -66,15 +67,17 @@
       "quantity": 0.007319,
       "leverage": 3.0,
       "entry_price": 48225.09,
-      "current_price": 48255.28,
-      "stop_loss": 48948.47,
-      "take_profit": 46778.34,
-      "margin_inr": 10000.0,
-      "unrealized_pnl_inr": -18.78068034709878,
+      "exit_price": 46698.21,
+      "pnl_inr": 934.85,
+      "pnl_pct": 9.35,
+      "exit_reason": "TAKE_PROFIT",
       "opened_at": "2026-12-10T12:50:06.322919+00:00",
-      "status": "OPEN"
+      "closed_at": "2026-12-11T06:36:18.711897+00:00",
+      "margin_inr": 10000.0,
+      "commission_inr": 15.0,
+      "display_symbol": "BTC-PERPETUAL"
     }
   ],
-  "recent_trades": [],
-  "server_time_utc": "2026-12-10T13:01:19.438389+00:00"
+  "storage_backend": "sqlite",
+  "server_time_utc": "2026-12-11T06:36:18.713417+00:00"
 }
