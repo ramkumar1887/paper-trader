@@ -144,7 +144,7 @@
         session: "24/7 Live · Max hold 48h time-stop"
       },
       india_index_nifty: {
-        entry: "First 15m ORB breakout + price aligned with 9-EMA → Buy ATM Call/Put",
+        entry: "5m closed candle outside [ORB Low, ORB High] aligned with 9-EMA → Buy ATM Call/Put (max 2/day)",
         sl: "-25% option premium",
         tp: "+50% option premium (1:2 RR)",
         session: "Mon–Fri 09:15–15:15 IST (EOD auto square-off)"
@@ -177,7 +177,7 @@
     function render(data) {
       const storage = (data.storage_backend || "sqlite").toUpperCase();
       document.getElementById("updated").textContent =
-        `Last sync: ${fmtTime(data.server_time_utc)} | Storage: ${storage} | Auto-refresh: 15s`;
+        `Last sync: ${fmtTime(data.server_time_utc)} | Storage: ${storage} | Engine: WS + 2s SL/TP | UI: 5s`;
 
       const strats = data.strategies || [];
       const openRows = data.open_positions || [];
@@ -258,7 +258,7 @@
     }
 
     load();
-    setInterval(load, 15000);
+    setInterval(load, 5000);
   </script>
 </body>
 </html>
