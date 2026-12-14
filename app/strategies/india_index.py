@@ -12,14 +12,17 @@ from app.feeds.india_broker import (
 from app.strategies.indicators import ema
 
 STRATEGY_ID = "india_index_nifty"
-STRATEGY_NAME = "Nifty 50 15m ORB + EMA (Option Buy)"
+STRATEGY_NAME = "Nifty 50 5m Closed-Candle ORB + EMA (Option Buy)"
 MARKET = "Indian Index Options (NSE)"
-STYLE = "Intraday Option Buying"
+STYLE = "Intraday Option Buying (Max 2/day)"
 UNDERLYING_KEY = "NSE_INDEX|Nifty 50"
 IST = timezone(timedelta(hours=5, minutes=30))
+MAX_TRADES_PER_DAY = 2
+_last_signal_bar_ts = None
 
 
 async def run() -> None:
+    global _last_signal_bar_ts
     if not is_india_broker_configured():
         db.upsert_strategy_state(
             STRATEGY_ID,
@@ -41,7 +44,7 @@ async def run() -> None:
 
     try:
         spot = await upstox_ltp(UNDERLYING_KEY)
-        candles = await upstox_intraday_candles(UNDERLYING_KEY, interval="15minute") if in_session else []
+        candles_5m = await upstox_intraday_candles(UNDERLYING_KEY, interval="5minute") if in_session else []
     except Exception as exc:
         db.upsert_strategy_state(
             STRATEGY_ID,
@@ -125,7 +128,9 @@ async def run() -> None:
         )
         return
 
-    if len(candles) < 2 or spot is None:
+    # Use closed 5m candles; first 3 bars (09:15, 09:20, 09:25) define 15m ORB
+    closed_5m = candles_5m[:-1] if len(candles_5m) > 1 else []
+    if len(closed_5m) < 4 or spot is None or now_ist.time() < dtime(9, 30):
         db.upsert_strategy_state(
             STRATEGY_ID,
             STRATEGY_NAME,
@@ -135,22 +140,33 @@ async def run() -> None:
             capital_inr=settings.initial_capital_inr,
             last_signal="BUILDING_ORB_RANGE",
             last_price=spot,
-            note="Waiting for first 15m ORB candle (09:15-09:30 IST).",
+            note="Waiting for 09:15-09:30 IST Opening Range + first 5m close.",
         )
         return
 
-    orb_high = candles[0]["high"]
-    orb_low = candles[0]["low"]
-    closes = [c["close"] for c in candles]
+    orb_high = max(b["high"] for b in closed_5m[:3])
+    orb_low = min(b["low"] for b in closed_5m[:3])
+    closes = [c["close"] for c in closed_5m]
     ema9 = ema(closes, min(9, len(closes)))[-1]
 
-    opt_side = None
-    if spot > orb_high and spot > ema9 and now_ist.time() < dtime(14, 45):
-        opt_side = "CE"
-    elif spot < orb_low and spot < ema9 and now_ist.time() < dtime(14, 45):
-        opt_side = "PE"
+    ist_midnight_utc = now_ist.replace(hour=0, minute=0, second=0, microsecond=0).astimezone(timezone.utc).isoformat()
+    trades_today = db.count_trades_since(STRATEGY_ID, ist_midnight_utc)
 
-    signal = "WAIT_ORB_BREAKOUT"
+    latest_bar = closed_5m[-1]
+    is_new_closed_5m = _last_signal_bar_ts != latest_bar["ts"]
+    opt_side = None
+    signal = f"DAILY_CAP_{MAX_TRADES_PER_DAY}" if trades_today >= MAX_TRADES_PER_DAY else "WAIT_5M_CLOSE"
+
+    if trades_today < MAX_TRADES_PER_DAY and is_new_closed_5m and now_ist.time() < dtime(14, 45):
+        _last_signal_bar_ts = latest_bar["ts"]
+        bar_close = latest_bar["close"]
+        if bar_close > orb_high and bar_close > ema9:
+            opt_side = "CE"
+        elif bar_close < orb_low and bar_close < ema9:
+            opt_side = "PE"
+        else:
+            signal = "WAIT_ORB_BREAKOUT"
+
     if opt_side:
         contract = await upstox_find_atm_option(UNDERLYING_KEY, spot, opt_side)
         if contract:
@@ -180,5 +196,5 @@ async def run() -> None:
         last_signal=signal,
         last_price=spot,
         unrealized_pnl_inr=0.0,
-        note=f"ORB=[{orb_low:.1f}, {orb_high:.1f}] EMA9={ema9:.1f}",
+        note=f"ORB=[{orb_low:.1f}, {orb_high:.1f}] EMA9={ema9:.1f} ({trades_today}/{MAX_TRADES_PER_DAY} today)",
     )

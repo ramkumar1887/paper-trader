@@ -57,11 +57,12 @@ async def upstox_intraday_candles(instrument_key: str, interval: str = "15minute
     if interval == "1minute" or not candles_1m:
         return candles_1m
 
-    # Aggregate 1-minute candles into 15-minute buckets
+    # Aggregate 1-minute candles into 5-minute or 15-minute buckets
+    bucket_size = 5 if interval == "5minute" else 15
     buckets: Dict[str, Dict[str, float]] = {}
     for c in candles_1m:
         dt = datetime.fromisoformat(c["ts"])
-        bucket_min = (dt.minute // 15) * 15
+        bucket_min = (dt.minute // bucket_size) * bucket_size
         bucket_dt = dt.replace(minute=bucket_min, second=0, microsecond=0)
         key = bucket_dt.isoformat()
         if key not in buckets:

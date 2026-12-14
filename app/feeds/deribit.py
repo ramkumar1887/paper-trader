@@ -1,8 +1,71 @@
+import asyncio
+import json
 import time
-from typing import Any, Dict, List, Optional
+from typing import Any, Dict, List, Optional, Set
 import httpx
+import websockets
 
 DERIBIT_PUBLIC_BASE = "https://www.deribit.com/api/v2/public"
+DERIBIT_WS_URL = "wss://www.deribit.com/ws/api/v2"
+
+_live_prices: Dict[str, float] = {}
+_subscribed_instruments: Set[str] = {"BTC-PERPETUAL"}
+_ws_ref = None
+
+
+def subscribe_instrument(instrument_name: str) -> None:
+    _subscribed_instruments.add(instrument_name)
+
+
+def get_cached_price(instrument_name: str) -> Optional[float]:
+    return _live_prices.get(instrument_name)
+
+
+async def deribit_ws_loop() -> None:
+    """Maintain a persistent Deribit public WebSocket for sub-second live prices."""
+    global _ws_ref
+    while True:
+        try:
+            async with websockets.connect(DERIBIT_WS_URL, ping_interval=20, ping_timeout=10) as ws:
+                _ws_ref = ws
+                channels = [f"ticker.{inst}.100ms" for inst in sorted(_subscribed_instruments)]
+                await ws.send(
+                    json.dumps(
+                        {
+                            "jsonrpc": "2.0",
+                            "id": 1,
+                            "method": "public/subscribe",
+                            "params": {"channels": channels},
+                        }
+                    )
+                )
+                active_set = set(_subscribed_instruments)
+                async for raw in ws:
+                    if _subscribed_instruments != active_set:
+                        new_ch = [f"ticker.{i}.100ms" for i in sorted(_subscribed_instruments - active_set)]
+                        if new_ch:
+                            await ws.send(
+                                json.dumps(
+                                    {
+                                        "jsonrpc": "2.0",
+                                        "id": 2,
+                                        "method": "public/subscribe",
+                                        "params": {"channels": new_ch},
+                                    }
+                                )
+                            )
+                        active_set = set(_subscribed_instruments)
+                    msg = json.loads(raw)
+                    params = msg.get("params")
+                    if params and "data" in params:
+                        data = params["data"]
+                        inst = data.get("instrument_name")
+                        mp = data.get("mark_price") or data.get("last_price")
+                        if inst and mp:
+                            _live_prices[inst] = float(mp)
+        except Exception:
+            _ws_ref = None
+            await asyncio.sleep(3)
 
 
 async def get_candles(

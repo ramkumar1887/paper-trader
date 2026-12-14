@@ -207,6 +207,23 @@ def get_open_position(strategy_id: str) -> Optional[Dict[str, Any]]:
         return dict(row) if row else None
 
 
+def count_trades_since(strategy_id: str, since_utc_iso: str) -> int:
+    p = _ph()
+    with get_conn() as conn:
+        cur = conn.cursor()
+        cur.execute(
+            f"SELECT COUNT(*) AS cnt FROM trades WHERE strategy_id = {p} AND opened_at >= {p}",
+            (strategy_id, since_utc_iso),
+        )
+        closed_cnt = int(cur.fetchone()["cnt"])
+        cur.execute(
+            f"SELECT COUNT(*) AS cnt FROM positions WHERE strategy_id = {p} AND status = 'OPEN' AND opened_at >= {p}",
+            (strategy_id, since_utc_iso),
+        )
+        open_cnt = int(cur.fetchone()["cnt"])
+        return closed_cnt + open_cnt
+
+
 def open_position(
     strategy_id: str,
     symbol: str,

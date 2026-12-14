@@ -2,7 +2,13 @@ from datetime import datetime, timezone
 
 from app import db
 from app.config import settings
-from app.feeds.deribit import find_near_option, get_candles, get_ticker
+from app.feeds.deribit import (
+    find_near_option,
+    get_cached_price,
+    get_candles,
+    get_ticker,
+    subscribe_instrument,
+)
 from app.strategies.indicators import bollinger_bands
 
 STRATEGY_ID = "crypto_options_btc"
@@ -14,8 +20,12 @@ STYLE = "Option Buying (Defined Risk)"
 async def run() -> None:
     try:
         candles = await get_candles("BTC-PERPETUAL", resolution="60", lookback_bars=60)
-        spot_ticker = await get_ticker("BTC-PERPETUAL")
-        spot_price = float(spot_ticker.get("mark_price") or candles[-1]["close"])
+        ws_spot = get_cached_price("BTC-PERPETUAL")
+        if ws_spot is not None:
+            spot_price = ws_spot
+        else:
+            spot_ticker = await get_ticker("BTC-PERPETUAL")
+            spot_price = float(spot_ticker.get("mark_price") or candles[-1]["close"])
     except Exception as exc:
         db.upsert_strategy_state(
             STRATEGY_ID,
@@ -43,12 +53,17 @@ async def run() -> None:
 
     open_pos = db.get_open_position(STRATEGY_ID)
     if open_pos:
-        try:
-            opt_ticker = await get_ticker(open_pos["symbol"])
-            mark_btc = float(opt_ticker.get("mark_price") or 0.0)
-            current_opt_usd = mark_btc * spot_price
-        except Exception:
-            current_opt_usd = open_pos["current_price"]
+        subscribe_instrument(open_pos["symbol"])
+        ws_opt_btc = get_cached_price(open_pos["symbol"])
+        if ws_opt_btc is not None:
+            current_opt_usd = ws_opt_btc * spot_price
+        else:
+            try:
+                opt_ticker = await get_ticker(open_pos["symbol"])
+                mark_btc = float(opt_ticker.get("mark_price") or 0.0)
+                current_opt_usd = mark_btc * spot_price
+            except Exception:
+                current_opt_usd = open_pos["current_price"]
 
         entry = open_pos["entry_price"]
         ret_pct = (current_opt_usd - entry) / entry if entry > 0 else 0.0

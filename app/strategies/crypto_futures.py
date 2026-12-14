@@ -1,6 +1,6 @@
 from app import db
 from app.config import settings
-from app.feeds.deribit import get_candles, get_ticker
+from app.feeds.deribit import get_cached_price, get_candles, get_ticker
 from app.strategies.indicators import ema, rsi
 
 STRATEGY_ID = "crypto_futures_btc"
@@ -14,8 +14,12 @@ async def run() -> None:
     global _last_signal_candle_ts
     try:
         candles = await get_candles("BTC-PERPETUAL", resolution="15", lookback_bars=60)
-        ticker = await get_ticker("BTC-PERPETUAL")
-        last_price = float(ticker.get("mark_price") or candles[-1]["close"])
+        ws_price = get_cached_price("BTC-PERPETUAL")
+        if ws_price is not None:
+            last_price = ws_price
+        else:
+            ticker = await get_ticker("BTC-PERPETUAL")
+            last_price = float(ticker.get("mark_price") or candles[-1]["close"])
     except Exception as exc:
         db.upsert_strategy_state(
             STRATEGY_ID,
