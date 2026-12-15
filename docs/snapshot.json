@@ -6,13 +6,13 @@
       "market": "Crypto Futures (Deribit)",
       "style": "Leveraged Perpetuals (3x Isolated)",
       "status": "LIVE_PAPER",
-      "last_run_at": "2026-12-14T09:03:15.686611+00:00",
-      "last_signal": "CLOSED_LONG (STOP_LOSS)",
-      "last_price": 46896.41,
+      "last_run_at": "2026-12-15T06:36:49.462052+00:00",
+      "last_signal": "WAIT",
+      "last_price": 44035.29,
       "capital_inr": 11215.000000000002,
       "realized_pnl_inr": 1215.0,
       "unrealized_pnl_inr": 0.0,
-      "note": "EMA9=47173.4 EMA21=47293.7 RSI14=36.2"
+      "note": "EMA9=44465.0 EMA21=44862.8 RSI14=18.5"
     },
     {
       "strategy_id": "crypto_options_btc",
@@ -20,13 +20,13 @@
       "market": "Crypto Options (Deribit)",
       "style": "Option Buying (Defined Risk)",
       "status": "LIVE_PAPER",
-      "last_run_at": "2026-12-14T09:03:15.688744+00:00",
+      "last_run_at": "2026-12-15T06:36:49.418983+00:00",
       "last_signal": "WAIT_SQUEEZE",
-      "last_price": 46896.41,
+      "last_price": 44035.29,
       "capital_inr": 10000.0,
       "realized_pnl_inr": 0.0,
       "unrealized_pnl_inr": 0.0,
-      "note": "BBWidth=2.49% (Squeeze<=1.68%)"
+      "note": "BBWidth=6.96% (Squeeze<=2.18%)"
     },
     {
       "strategy_id": "india_commodity_mcx",
@@ -34,7 +34,7 @@
       "market": "Indian Commodity Options (MCX)",
       "style": "Evening Session Option Buying",
       "status": "WAITING_FOR_BROKER_CREDS",
-      "last_run_at": "2026-12-14T09:03:15.382878+00:00",
+      "last_run_at": "2026-12-15T06:36:49.032580+00:00",
       "last_signal": "NEEDS_UPSTOX_TOKEN",
       "last_price": null,
       "capital_inr": 10000.0,
@@ -48,7 +48,7 @@
       "market": "Indian Index Options (NSE)",
       "style": "Intraday Option Buying",
       "status": "WAITING_FOR_BROKER_CREDS",
-      "last_run_at": "2026-12-14T09:03:15.379281+00:00",
+      "last_run_at": "2026-12-15T06:36:49.030037+00:00",
       "last_signal": "NEEDS_UPSTOX_TOKEN",
       "last_price": null,
       "capital_inr": 10000.0,
@@ -115,5 +115,5 @@
     }
   ],
   "storage_backend": "sqlite",
-  "server_time_utc": "2026-12-14T09:03:15.707488+00:00"
+  "server_time_utc": "2026-12-15T06:36:49.464212+00:00"
 }
