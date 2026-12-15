@@ -15,11 +15,13 @@ STRATEGY_ID = "crypto_options_btc"
 STRATEGY_NAME = "BTC Volatility Squeeze Breakout (Option Buy)"
 MARKET = "Crypto Options (Deribit)"
 STYLE = "Option Buying (Defined Risk)"
+_last_signal_bar_ts = None
 
 
 async def run() -> None:
+    global _last_signal_bar_ts
     try:
-        candles = await get_candles("BTC-PERPETUAL", resolution="60", lookback_bars=60)
+        candles = await get_candles("BTC-PERPETUAL", resolution="60", lookback_bars=140)
         ws_spot = get_cached_price("BTC-PERPETUAL")
         if ws_spot is not None:
             spot_price = ws_spot
@@ -112,21 +114,29 @@ async def run() -> None:
 
     closed_candles = candles[:-1] if len(candles) > 1 else []
     closes = [c["close"] for c in closed_candles]
-    if len(closes) < 25:
+    if len(closes) < 120:
         return
     _, upper, lower, bb_width = bollinger_bands(closes, period=20, num_std=2.0)
 
-    recent_widths = sorted(bb_width[-40:-1])
-    squeeze_threshold = recent_widths[max(0, int(len(recent_widths) * 0.25) - 1)]
-    was_squeezed = bb_width[-2] <= squeeze_threshold
+    win_cur = bb_width[-100:]
+    win_prev = bb_width[-101:-1]
+    pct_cur = sum(1 for x in win_cur if x <= bb_width[-1]) / len(win_cur) * 100.0
+    pct_prev = sum(1 for x in win_prev if x <= bb_width[-2]) / len(win_prev) * 100.0
+    in_squeeze = (pct_cur <= 25.0) or (pct_prev <= 25.0)
 
+    cross_up = closes[-2] <= upper[-2] and closes[-1] > upper[-1]
+    cross_dn = closes[-2] >= lower[-2] and closes[-1] < lower[-1]
+
+    latest_ts = closed_candles[-1]["ts"]
+    is_new_closed_1h = _last_signal_bar_ts != latest_ts
     opt_type = None
-    if was_squeezed and closes[-1] > upper[-1]:
-        opt_type = "call"
-    elif was_squeezed and closes[-1] < lower[-1]:
-        opt_type = "put"
-
     signal = "WAIT_SQUEEZE"
+    if is_new_closed_1h:
+        _last_signal_bar_ts = latest_ts
+        if in_squeeze and cross_up:
+            opt_type = "call"
+        elif in_squeeze and cross_dn:
+            opt_type = "put"
     if opt_type:
         contract = await find_near_option("BTC", option_type=opt_type, spot_price=spot_price)
         if contract:
@@ -156,5 +166,5 @@ async def run() -> None:
         last_signal=signal,
         last_price=spot_price,
         unrealized_pnl_inr=0.0,
-        note=f"BBWidth={bb_width[-1]:.2f}% (Squeeze<={squeeze_threshold:.2f}%)",
+        note=f"BBW={bb_width[-1]:.2f}% PctRank={pct_cur:.0f}% (<=25%)",
     )
