@@ -62,6 +62,16 @@
       margin-top: 12px; padding-top: 10px; border-top: 1px dashed var(--border);
       display: flex; flex-direction: column; gap: 6px; font-size: 0.78rem;
     }
+    .filters {
+      display: flex; flex-wrap: wrap; gap: 8px; margin-bottom: 18px;
+    }
+    .filter-btn {
+      background: var(--card); color: var(--muted); border: 1px solid var(--border);
+      padding: 7px 14px; border-radius: 999px; font-size: 0.84rem; font-weight: 600;
+      cursor: pointer;
+    }
+    .filter-btn:hover { color: var(--text); border-color: var(--blue); opacity: 1; }
+    .filter-btn.active { background: var(--blue); color: #fff; border-color: var(--blue); }
     .rule-row { display: flex; align-items: flex-start; gap: 6px; line-height: 1.35; }
     .rule-tag {
       flex-shrink: 0; padding: 1px 6px; border-radius: 4px; font-weight: 700; font-size: 0.68rem;
@@ -90,6 +100,14 @@
       </div>
       <button onclick="runNow()">Run Cycle Now</button>
     </header>
+
+    <div class="filters" id="filters">
+      <button class="filter-btn active" onclick="setFilter('all', this)">All 4</button>
+      <button class="filter-btn" onclick="setFilter('crypto_futures_btc', this)">Crypto Futures</button>
+      <button class="filter-btn" onclick="setFilter('crypto_options_btc', this)">Crypto Options</button>
+      <button class="filter-btn" onclick="setFilter('india_commodity_mcx', this)">Indian Commodity Options (MCX)</button>
+      <button class="filter-btn" onclick="setFilter('india_index_nifty', this)">Indian Index Options (NSE)</button>
+    </div>
 
     <div class="summary" id="summary"></div>
     <div class="grid" id="strategies"></div>
@@ -129,6 +147,15 @@
     const fmtTime = (iso) => iso ? new Date(iso).toLocaleString("en-IN", { dateStyle: "short", timeStyle: "short", hour12: false }) : "-";
     const fmtAsset = (id, val) => (id && id.startsWith("india_") ? "₹" : "$") + Number(val || 0).toFixed(2);
     const isStaticHost = location.hostname.endsWith("github.io") || location.protocol === "file:";
+    let activeFilter = "all";
+    let lastData = null;
+
+    function setFilter(val, btn) {
+      activeFilter = val;
+      document.querySelectorAll(".filter-btn").forEach(b => b.classList.remove("active"));
+      if (btn) btn.classList.add("active");
+      if (lastData) render(lastData);
+    }
 
     const STRATEGY_RULES = {
       crypto_futures_btc: {
@@ -138,7 +165,7 @@
         session: "24/7 Live (Deribit BTC-PERPETUAL)"
       },
       crypto_options_btc: {
-        entry: "1h Bollinger Width in bottom 25% squeeze + Upper/Lower band breakout → Buy near-ATM Call/Put",
+        entry: "1h BBW in 100-bar bottom 25% squeeze + Upper/Lower band close breakout → Buy near-ATM Call/Put",
         sl: "-40% option premium",
         tp: "+80% option premium (1:2 RR)",
         session: "24/7 Live · Max hold 48h time-stop"
@@ -175,14 +202,17 @@
     }
 
     function render(data) {
+      lastData = data;
       const storage = (data.storage_backend || "sqlite").toUpperCase();
       document.getElementById("updated").textContent =
         `Last sync: ${fmtTime(data.server_time_utc)} | Storage: ${storage} | Engine: WS + 2s SL/TP | UI: 5s`;
 
-      const strats = data.strategies || [];
-      const openRows = data.open_positions || [];
-      const closedRows = data.recent_trades || [];
-      const openByStrat = Object.fromEntries(openRows.map(p => [p.strategy_id, p]));
+      const match = (id) => activeFilter === "all" || id === activeFilter;
+      const strats = (data.strategies || []).filter(s => match(s.strategy_id));
+      const allOpenRows = data.open_positions || [];
+      const openRows = allOpenRows.filter(p => match(p.strategy_id));
+      const closedRows = (data.recent_trades || []).filter(t => match(t.strategy_id));
+      const openByStrat = Object.fromEntries(allOpenRows.map(p => [p.strategy_id, p]));
 
       const totalCap = strats.reduce((a, s) => a + s.capital_inr, 0);
       const totalReal = strats.reduce((a, s) => a + s.realized_pnl_inr, 0);
