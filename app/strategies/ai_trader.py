@@ -62,12 +62,14 @@ async def _pick_gemini_model(client: httpx.AsyncClient) -> str:
     )
     resp.raise_for_status()
     models = resp.json().get("models", [])
+    bad_tags = ("tts", "audio", "image", "vision", "embedding", "live", "native", "robotics", "computer")
     flash_candidates = [
         m["name"].replace("models/", "")
         for m in models
         if "generateContent" in m.get("supportedGenerationMethods", [])
         and "flash" in m.get("name", "").lower()
         and "lite" not in m.get("name", "").lower()
+        and not any(tag in m.get("name", "").lower() for tag in bad_tags)
     ]
     if not flash_candidates:
         flash_candidates = [
@@ -75,8 +77,12 @@ async def _pick_gemini_model(client: httpx.AsyncClient) -> str:
             for m in models
             if "generateContent" in m.get("supportedGenerationMethods", [])
             and "gemini" in m.get("name", "").lower()
+            and not any(tag in m.get("name", "").lower() for tag in bad_tags)
         ]
-    _resolved_gemini_model = flash_candidates[-1] if flash_candidates else settings.gemini_model
+    # Prefer clean stable flash names (avoiding preview/exp if possible, or newest standard flash)
+    stable = [c for c in flash_candidates if "exp" not in c and "preview" not in c]
+    pool = stable or flash_candidates
+    _resolved_gemini_model = pool[-1] if pool else settings.gemini_model
     return _resolved_gemini_model
 
 
