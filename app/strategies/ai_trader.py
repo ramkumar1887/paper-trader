@@ -49,10 +49,40 @@ AI_SPECS = {
 }
 
 _last_bar_seen: Dict[str, Any] = {}
+_resolved_gemini_model: Optional[str] = None
+
+
+async def _pick_gemini_model(client: httpx.AsyncClient) -> str:
+    global _resolved_gemini_model
+    if _resolved_gemini_model:
+        return _resolved_gemini_model
+    resp = await client.get(
+        "https://generativelanguage.googleapis.com/v1beta/models",
+        headers={"x-goog-api-key": settings.gemini_api_key},
+    )
+    resp.raise_for_status()
+    models = resp.json().get("models", [])
+    flash_candidates = [
+        m["name"].replace("models/", "")
+        for m in models
+        if "generateContent" in m.get("supportedGenerationMethods", [])
+        and "flash" in m.get("name", "").lower()
+        and "lite" not in m.get("name", "").lower()
+    ]
+    if not flash_candidates:
+        flash_candidates = [
+            m["name"].replace("models/", "")
+            for m in models
+            if "generateContent" in m.get("supportedGenerationMethods", [])
+            and "gemini" in m.get("name", "").lower()
+        ]
+    _resolved_gemini_model = flash_candidates[-1] if flash_candidates else settings.gemini_model
+    return _resolved_gemini_model
 
 
 async def ask_gemini(market_label: str, context: Dict[str, Any]) -> Dict[str, Any]:
     """Single structured Bull/Bear/Risk LLM call returning JSON decision."""
+    global _resolved_gemini_model
     prompt = (
         f"You are a disciplined quantitative derivatives trader for {market_label}.\n"
         "Analyze the market data below. First weigh bull_case, bear_case, and risk_note.\n"
@@ -63,7 +93,6 @@ async def ask_gemini(market_label: str, context: Dict[str, Any]) -> Dict[str, An
         "otherwise choose WAIT.\n\n"
         f"DATA:\n{json.dumps(context)}"
     )
-    url = GEMINI_URL.format(model=settings.gemini_model)
     payload = {
         "contents": [{"parts": [{"text": prompt}]}],
         "generationConfig": {
@@ -71,8 +100,14 @@ async def ask_gemini(market_label: str, context: Dict[str, Any]) -> Dict[str, An
             "responseMimeType": "application/json",
         },
     }
+    headers = {"x-goog-api-key": settings.gemini_api_key}
+    model = _resolved_gemini_model or settings.gemini_model
     async with httpx.AsyncClient(timeout=20.0) as client:
-        resp = await client.post(url, params={"key": settings.gemini_api_key}, json=payload)
+        resp = await client.post(GEMINI_URL.format(model=model), headers=headers, json=payload)
+        if resp.status_code == 404:
+            _resolved_gemini_model = None
+            model = await _pick_gemini_model(client)
+            resp = await client.post(GEMINI_URL.format(model=model), headers=headers, json=payload)
         resp.raise_for_status()
         data = resp.json()
     text = data["candidates"][0]["content"]["parts"][0]["text"]
