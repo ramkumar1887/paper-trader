@@ -6,13 +6,13 @@
       "market": "Crypto Futures (Deribit)",
       "style": "Leveraged Perpetuals (3x Isolated)",
       "status": "LIVE_PAPER",
-      "last_run_at": "2026-12-19T02:41:26.564454+00:00",
-      "last_signal": "HOLD_LONG (+6.85%)",
-      "last_price": 46886.75,
+      "last_run_at": "2026-12-19T08:37:30.985044+00:00",
+      "last_signal": "HOLD_LONG (+8.53%)",
+      "last_price": 47143.36,
       "capital_inr": 11555.080000000002,
       "realized_pnl_inr": 1555.0800000000002,
-      "unrealized_pnl_inr": 684.8383006135882,
-      "note": "EMA9=46668.1 EMA21=46265.3 RSI14=68.4"
+      "unrealized_pnl_inr": 852.7756465870341,
+      "note": "EMA9=47136.7 EMA21=46982.0 RSI14=67.0"
     },
     {
       "strategy_id": "crypto_options_btc",
@@ -20,13 +20,13 @@
       "market": "Crypto Options (Deribit)",
       "style": "Option Buying (Defined Risk)",
       "status": "LIVE_PAPER",
-      "last_run_at": "2026-12-19T02:41:26.567033+00:00",
+      "last_run_at": "2026-12-19T08:37:30.978479+00:00",
       "last_signal": "WAIT_SQUEEZE",
-      "last_price": 46886.75,
+      "last_price": 47143.36,
       "capital_inr": 10000.0,
       "realized_pnl_inr": 0.0,
       "unrealized_pnl_inr": 0.0,
-      "note": "BBWidth=6.61% (Squeeze<=4.46%)"
+      "note": "BBWidth=7.91% (Squeeze<=4.63%)"
     },
     {
       "strategy_id": "india_commodity_mcx",
@@ -34,7 +34,7 @@
       "market": "Indian Commodity Options (MCX)",
       "style": "Evening Session Option Buying",
       "status": "WAITING_FOR_BROKER_CREDS",
-      "last_run_at": "2026-12-19T02:41:26.136570+00:00",
+      "last_run_at": "2026-12-19T08:37:30.453128+00:00",
       "last_signal": "NEEDS_UPSTOX_TOKEN",
       "last_price": null,
       "capital_inr": 10000.0,
@@ -48,7 +48,7 @@
       "market": "Indian Index Options (NSE)",
       "style": "Intraday Option Buying",
       "status": "WAITING_FOR_BROKER_CREDS",
-      "last_run_at": "2026-12-19T02:41:26.134049+00:00",
+      "last_run_at": "2026-12-19T08:37:30.447652+00:00",
       "last_signal": "NEEDS_UPSTOX_TOKEN",
       "last_price": null,
       "capital_inr": 10000.0,
@@ -66,11 +66,11 @@
       "quantity": 0.007699,
       "leverage": 3.0,
       "entry_price": 45840.31,
-      "current_price": 46886.75,
+      "current_price": 47143.36,
       "stop_loss": 45152.71,
       "take_profit": 47215.52,
       "margin_inr": 10000.0,
-      "unrealized_pnl_inr": 684.8383006135882,
+      "unrealized_pnl_inr": 852.7756465870341,
       "opened_at": "2026-12-18T23:41:23.436313+00:00",
       "status": "OPEN",
       "commission_inr": 15.0,
@@ -188,5 +188,5 @@
     }
   ],
   "storage_backend": "sqlite",
-  "server_time_utc": "2026-12-19T02:41:26.568503+00:00"
+  "server_time_utc": "2026-12-19T08:37:30.986429+00:00"
 }
