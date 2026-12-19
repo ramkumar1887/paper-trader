@@ -63,7 +63,7 @@ async def _get_gemini_candidates(client: httpx.AsyncClient) -> List[str]:
     )
     resp.raise_for_status()
     models = resp.json().get("models", [])
-    bad_tags = ("tts", "audio", "image", "vision", "embedding", "live", "native", "robotics", "computer")
+    bad_tags = ("tts", "audio", "image", "vision", "embedding", "live", "native", "robotics", "computer", "omni")
     flash_candidates = [
         m["name"].replace("models/", "")
         for m in models
@@ -101,7 +101,7 @@ async def ask_gemini(market_label: str, context: Dict[str, Any]) -> Dict[str, An
     async with httpx.AsyncClient(timeout=12.0) as client:
         candidates = await _get_gemini_candidates(client)
         last_exc: Optional[Exception] = None
-        for model in candidates[:4]:
+        for model in candidates[:8]:
             try:
                 resp = await client.post(GEMINI_URL.format(model=model), headers=headers, json=payload)
                 if resp.status_code in (404, 429, 500, 503):
