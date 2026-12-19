@@ -1,3 +1,4 @@
+import asyncio
 import json
 from datetime import datetime, time as dtime, timedelta, timezone
 from typing import Any, Dict, List, Optional
@@ -97,7 +98,7 @@ async def ask_gemini(market_label: str, context: Dict[str, Any]) -> Dict[str, An
         },
     }
     headers = {"x-goog-api-key": settings.gemini_api_key}
-    async with httpx.AsyncClient(timeout=25.0) as client:
+    async with httpx.AsyncClient(timeout=12.0) as client:
         candidates = await _get_gemini_candidates(client)
         last_exc: Optional[Exception] = None
         for model in candidates[:4]:
@@ -447,7 +448,10 @@ async def run_ai_india_commodity() -> None:
 
 
 async def run_all_ai() -> None:
-    await run_ai_crypto_futures()
-    await run_ai_crypto_options()
-    await run_ai_india_index()
-    await run_ai_india_commodity()
+    await asyncio.gather(
+        run_ai_crypto_futures(),
+        run_ai_crypto_options(),
+        run_ai_india_index(),
+        run_ai_india_commodity(),
+        return_exceptions=True,
+    )

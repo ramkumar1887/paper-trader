@@ -81,7 +81,6 @@ async def engine_loop() -> None:
 async def lifespan(app: FastAPI):
     db.init_db()
     ws_task = asyncio.create_task(deribit_ws_loop())
-    await run_all_strategies()
     loop_task = asyncio.create_task(engine_loop())
     try:
         yield
