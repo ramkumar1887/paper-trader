@@ -24,6 +24,8 @@ class Settings:
     angel_client_id: str = os.getenv("ANGEL_CLIENT_ID", "")
     angel_pin: str = os.getenv("ANGEL_PIN", "")
     angel_totp_secret: str = os.getenv("ANGEL_TOTP_SECRET", "")
+    gemini_api_key: str = os.getenv("GEMINI_API_KEY", "").strip()
+    gemini_model: str = os.getenv("GEMINI_MODEL", "gemini-2.5-flash").strip()
 
 
 settings = Settings()

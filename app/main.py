@@ -9,6 +9,7 @@ from fastapi.responses import FileResponse
 from app import db
 from app.feeds.deribit import deribit_ws_loop
 from app.strategies import (
+    ai_trader,
     crypto_futures,
     crypto_options,
     india_commodity,
@@ -22,6 +23,10 @@ STRATEGY_MAP = {
     crypto_options.STRATEGY_ID: crypto_options.run,
     india_index.STRATEGY_ID: india_index.run,
     india_commodity.STRATEGY_ID: india_commodity.run,
+    "ai_crypto_futures_btc": ai_trader.run_ai_crypto_futures,
+    "ai_crypto_options_btc": ai_trader.run_ai_crypto_options,
+    "ai_india_index_nifty": ai_trader.run_ai_india_index,
+    "ai_india_commodity_mcx": ai_trader.run_ai_india_commodity,
 }
 
 
@@ -31,6 +36,7 @@ async def run_all_strategies() -> None:
         crypto_options.run(),
         india_index.run(),
         india_commodity.run(),
+        ai_trader.run_all_ai(),
         return_exceptions=True,
     )
 

@@ -55,7 +55,16 @@
     .LIVE_PAPER { background: rgba(34,197,94,0.15); color: var(--green); }
     .WAITING_FOR_BROKER_CREDS { background: rgba(245,158,11,0.15); color: var(--amber); }
     .FEED_ERROR { background: rgba(239,68,68,0.15); color: var(--red); }
-    .READY, .WARMING_UP, .MARKET_CLOSED { background: rgba(59,130,246,0.15); color: var(--blue); }
+    .READY, .WARMING_UP, .MARKET_CLOSED, .WAITING_FOR_GEMINI_KEY { background: rgba(59,130,246,0.15); color: var(--blue); }
+    .mode-toggle {
+      display: inline-flex; background: var(--card); border: 1px solid var(--border);
+      border-radius: 10px; padding: 3px; gap: 4px;
+    }
+    .mode-btn {
+      background: transparent; color: var(--muted); border: none; padding: 7px 14px;
+      border-radius: 7px; font-size: 0.85rem; font-weight: 700; cursor: pointer;
+    }
+    .mode-btn.active { background: var(--blue); color: #fff; }
     .pos { color: var(--green); }
     .neg { color: var(--red); }
     .rules {
@@ -98,7 +107,13 @@
         <h1>4-Market Paper Trading Dashboard</h1>
         <div class="sub" id="updated">Loading live snapshot...</div>
       </div>
-      <button onclick="runNow()">Run Cycle Now</button>
+      <div style="display:flex;align-items:center;gap:10px;flex-wrap:wrap;">
+        <div class="mode-toggle" id="mode-toggle">
+          <button class="mode-btn active" onclick="setMode('manual', this)">Manual</button>
+          <button class="mode-btn" onclick="setMode('ai', this)">AI</button>
+        </div>
+        <button onclick="runNow()">Run Cycle Now</button>
+      </div>
     </header>
 
     <div class="filters" id="filters">
@@ -145,10 +160,18 @@
     const fmtInr = (n) => "₹" + Number(n || 0).toLocaleString("en-IN", { minimumFractionDigits: 2, maximumFractionDigits: 2 });
     const clsPnl = (n) => Number(n) >= 0 ? "pos" : "neg";
     const fmtTime = (iso) => iso ? new Date(iso).toLocaleString("en-IN", { dateStyle: "short", timeStyle: "short", hour12: false }) : "-";
-    const fmtAsset = (id, val) => (id && id.startsWith("india_") ? "₹" : "$") + Number(val || 0).toFixed(2);
+    const fmtAsset = (id, val) => (id && id.replace(/^ai_/, "").startsWith("india_") ? "₹" : "$") + Number(val || 0).toFixed(2);
     const isStaticHost = location.hostname.endsWith("github.io") || location.protocol === "file:";
+    let activeMode = "manual";
     let activeFilter = "all";
     let lastData = null;
+
+    function setMode(mode, btn) {
+      activeMode = mode;
+      document.querySelectorAll(".mode-btn").forEach(b => b.classList.remove("active"));
+      if (btn) btn.classList.add("active");
+      if (lastData) render(lastData);
+    }
 
     function setFilter(val, btn) {
       activeFilter = val;
@@ -207,7 +230,13 @@
       document.getElementById("updated").textContent =
         `Last sync: ${fmtTime(data.server_time_utc)} | Storage: ${storage} | Engine: WS + 2s SL/TP | UI: 5s`;
 
-      const match = (id) => activeFilter === "all" || id === activeFilter;
+      const match = (id) => {
+        const isAi = id.startsWith("ai_");
+        if (activeMode === "manual" && isAi) return false;
+        if (activeMode === "ai" && !isAi) return false;
+        const baseId = id.replace(/^ai_/, "");
+        return activeFilter === "all" || baseId === activeFilter;
+      };
       const strats = (data.strategies || []).filter(s => match(s.strategy_id));
       const allOpenRows = data.open_positions || [];
       const openRows = allOpenRows.filter(p => match(p.strategy_id));
@@ -252,7 +281,7 @@
             <div>Capital In Trade: <strong>${inTrade}</strong></div>
             <div>Net Realized: <strong class="${clsPnl(s.realized_pnl_inr)}">${fmtInr(s.realized_pnl_inr)}</strong></div>
             <div>Signal: <code>${s.last_signal || "-"}</code></div>
-            <div>Price: <strong>${s.last_price ? ((s.strategy_id.startsWith("india_") ? "₹" : "$") + Number(s.last_price).toLocaleString()) : "-"}</strong></div>
+            <div>Price: <strong>${s.last_price ? ((s.strategy_id.replace(/^ai_/, "").startsWith("india_") ? "₹" : "$") + Number(s.last_price).toLocaleString()) : "-"}</strong></div>
           </div>
           <div class="sub" style="margin-top:10px;font-size:0.78rem;">${s.note || ""}</div>
           ${rulesHtml}
