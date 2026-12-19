@@ -49,13 +49,13 @@ AI_SPECS = {
 }
 
 _last_bar_seen: Dict[str, Any] = {}
-_resolved_gemini_model: Optional[str] = None
+_resolved_gemini_models: List[str] = []
 
 
-async def _pick_gemini_model(client: httpx.AsyncClient) -> str:
-    global _resolved_gemini_model
-    if _resolved_gemini_model:
-        return _resolved_gemini_model
+async def _get_gemini_candidates(client: httpx.AsyncClient) -> List[str]:
+    global _resolved_gemini_models
+    if _resolved_gemini_models:
+        return _resolved_gemini_models
     resp = await client.get(
         "https://generativelanguage.googleapis.com/v1beta/models",
         headers={"x-goog-api-key": settings.gemini_api_key},
@@ -68,27 +68,17 @@ async def _pick_gemini_model(client: httpx.AsyncClient) -> str:
         for m in models
         if "generateContent" in m.get("supportedGenerationMethods", [])
         and "flash" in m.get("name", "").lower()
-        and "lite" not in m.get("name", "").lower()
         and not any(tag in m.get("name", "").lower() for tag in bad_tags)
     ]
-    if not flash_candidates:
-        flash_candidates = [
-            m["name"].replace("models/", "")
-            for m in models
-            if "generateContent" in m.get("supportedGenerationMethods", [])
-            and "gemini" in m.get("name", "").lower()
-            and not any(tag in m.get("name", "").lower() for tag in bad_tags)
-        ]
-    # Prefer clean stable flash names (avoiding preview/exp if possible, or newest standard flash)
-    stable = [c for c in flash_candidates if "exp" not in c and "preview" not in c]
-    pool = stable or flash_candidates
-    _resolved_gemini_model = pool[-1] if pool else settings.gemini_model
-    return _resolved_gemini_model
+    stable = [c for c in flash_candidates if "exp" not in c and "preview" not in c and "lite" not in c]
+    lites = [c for c in flash_candidates if "lite" in c and "exp" not in c]
+    ordered = list(reversed(stable)) + list(reversed(lites))
+    _resolved_gemini_models = ordered or [settings.gemini_model]
+    return _resolved_gemini_models
 
 
 async def ask_gemini(market_label: str, context: Dict[str, Any]) -> Dict[str, Any]:
-    """Single structured Bull/Bear/Risk LLM call returning JSON decision."""
-    global _resolved_gemini_model
+    """Single structured Bull/Bear/Risk LLM call with automatic model fallback on 404/503/timeout."""
     prompt = (
         f"You are a disciplined quantitative derivatives trader for {market_label}.\n"
         "Analyze the market data below. First weigh bull_case, bear_case, and risk_note.\n"
@@ -103,22 +93,28 @@ async def ask_gemini(market_label: str, context: Dict[str, Any]) -> Dict[str, An
         "contents": [{"parts": [{"text": prompt}]}],
         "generationConfig": {
             "temperature": 0.2,
-            "maxOutputTokens": 300,
             "responseMimeType": "application/json",
         },
     }
     headers = {"x-goog-api-key": settings.gemini_api_key}
-    model = _resolved_gemini_model or settings.gemini_model
-    async with httpx.AsyncClient(timeout=45.0) as client:
-        resp = await client.post(GEMINI_URL.format(model=model), headers=headers, json=payload)
-        if resp.status_code == 404:
-            _resolved_gemini_model = None
-            model = await _pick_gemini_model(client)
-            resp = await client.post(GEMINI_URL.format(model=model), headers=headers, json=payload)
-        resp.raise_for_status()
-        data = resp.json()
-    text = data["candidates"][0]["content"]["parts"][0]["text"]
-    return json.loads(text)
+    async with httpx.AsyncClient(timeout=25.0) as client:
+        candidates = await _get_gemini_candidates(client)
+        last_exc: Optional[Exception] = None
+        for model in candidates[:4]:
+            try:
+                resp = await client.post(GEMINI_URL.format(model=model), headers=headers, json=payload)
+                if resp.status_code in (404, 429, 500, 503):
+                    last_exc = httpx.HTTPStatusError(f"HTTP {resp.status_code} on {model}", request=resp.request, response=resp)
+                    continue
+                resp.raise_for_status()
+                text = resp.json()["candidates"][0]["content"]["parts"][0]["text"]
+                return json.loads(text)
+            except (httpx.TimeoutException, httpx.HTTPStatusError) as exc:
+                last_exc = exc
+                continue
+        if last_exc:
+            raise last_exc
+        raise RuntimeError("No Gemini model succeeded")
 
 
 def _clamp(val: Any, lo: float, hi: float, default: float) -> float:
