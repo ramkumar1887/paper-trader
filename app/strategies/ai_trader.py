@@ -103,12 +103,13 @@ async def ask_gemini(market_label: str, context: Dict[str, Any]) -> Dict[str, An
         "contents": [{"parts": [{"text": prompt}]}],
         "generationConfig": {
             "temperature": 0.2,
+            "maxOutputTokens": 300,
             "responseMimeType": "application/json",
         },
     }
     headers = {"x-goog-api-key": settings.gemini_api_key}
     model = _resolved_gemini_model or settings.gemini_model
-    async with httpx.AsyncClient(timeout=20.0) as client:
+    async with httpx.AsyncClient(timeout=45.0) as client:
         resp = await client.post(GEMINI_URL.format(model=model), headers=headers, json=payload)
         if resp.status_code == 404:
             _resolved_gemini_model = None
@@ -231,7 +232,7 @@ async def run_ai_crypto_futures() -> None:
     try:
         dec = await ask_gemini("BTC-PERPETUAL 15m Futures (3x isolated)", ctx)
     except Exception as exc:
-        db.upsert_strategy_state(sid, spec["name"], spec["market"], spec["style"], "LIVE_PAPER", settings.initial_capital_inr, "AI_WAIT", price, 0.0, f"Gemini error: {exc}")
+        db.upsert_strategy_state(sid, spec["name"], spec["market"], spec["style"], "LIVE_PAPER", settings.initial_capital_inr, "AI_WAIT", price, 0.0, f"Gemini error ({type(exc).__name__}): {exc}")
         return
 
     act = dec.get("action", "WAIT")
@@ -290,7 +291,7 @@ async def run_ai_crypto_options() -> None:
     try:
         dec = await ask_gemini("BTC 1h Options Buying (Call/Put, defined risk)", ctx)
     except Exception as exc:
-        db.upsert_strategy_state(sid, spec["name"], spec["market"], spec["style"], "LIVE_PAPER", settings.initial_capital_inr, "AI_WAIT", spot, 0.0, f"Gemini error: {exc}")
+        db.upsert_strategy_state(sid, spec["name"], spec["market"], spec["style"], "LIVE_PAPER", settings.initial_capital_inr, "AI_WAIT", spot, 0.0, f"Gemini error ({type(exc).__name__}): {exc}")
         return
 
     act = dec.get("action", "WAIT")
@@ -361,7 +362,7 @@ async def run_ai_india_index() -> None:
     try:
         dec = await ask_gemini("NSE Nifty 50 Intraday Option Buying (15m)", ctx)
     except Exception as exc:
-        db.upsert_strategy_state(sid, spec["name"], spec["market"], spec["style"], "LIVE_PAPER", settings.initial_capital_inr, "AI_WAIT", spot, 0.0, f"Gemini error: {exc}")
+        db.upsert_strategy_state(sid, spec["name"], spec["market"], spec["style"], "LIVE_PAPER", settings.initial_capital_inr, "AI_WAIT", spot, 0.0, f"Gemini error ({type(exc).__name__}): {exc}")
         return
 
     act = dec.get("action", "WAIT")
@@ -431,7 +432,7 @@ async def run_ai_india_commodity() -> None:
     try:
         dec = await ask_gemini("MCX Crude Oil Mini Option Buying (15m)", ctx)
     except Exception as exc:
-        db.upsert_strategy_state(sid, spec["name"], spec["market"], spec["style"], "LIVE_PAPER", settings.initial_capital_inr, "AI_WAIT", spot, 0.0, f"Gemini error: {exc}")
+        db.upsert_strategy_state(sid, spec["name"], spec["market"], spec["style"], "LIVE_PAPER", settings.initial_capital_inr, "AI_WAIT", spot, 0.0, f"Gemini error ({type(exc).__name__}): {exc}")
         return
 
     act = dec.get("action", "WAIT")
